@@ -48,7 +48,8 @@ final class TermuxCommand {
         int flags=PendingIntent.FLAG_CANCEL_CURRENT | (Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
         PendingIntent result=PendingIntent.getBroadcast(ctx,id.hashCode(),callback,flags);
         try {
-            ctx.startService(buildIntent(command,cwd,stdin,result));
+            Intent runIntent = buildIntent(command,cwd,stdin,result);
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(runIntent); else ctx.startService(runIntent);
         } catch(RuntimeException e) {
             PENDING.remove(id); result.cancel();
             throw BridgeException.notSent("termux_start_failed","Android refused to start Termux RUN_COMMAND: "+e.getClass().getSimpleName());

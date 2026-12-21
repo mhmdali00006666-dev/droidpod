@@ -118,7 +118,7 @@ final class RpcDispatcher {
         // phone_files list/get stay behind phone:control (MUTATING contract), but read
         // files without touching the screen so they never block screen inputs or evict
         // the 5-entry input journal.
-        boolean serializeInput = mutating && !isReadOnlyFilesCall(action, p);
+        boolean serializeInput = mutating && !"termux_run_command".equals(action) && !isReadOnlyFilesCall(action, p);
         boolean showOverlay = OVERLAY_ACTIONS.contains(action);
         PhoneAccessibilityService ax = showOverlay ? PhoneAccessibilityService.instance : null;
         // A read can carry the previous control's full TTL. Never renew from the read path.

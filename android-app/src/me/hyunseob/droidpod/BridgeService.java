@@ -418,7 +418,7 @@ public class BridgeService extends Service {
 
     private void handleLocalHttp(Socket sock) {
         try {
-            sock.setSoTimeout(15000);
+            sock.setSoTimeout(55000);
             localLink.serve(sock, (method, path, body) -> {
                 if ("POST".equals(method) && LocalLink.FILE_UPLOAD_PATH.equals(path)) {
                     return PhoneFiles.handleBinaryUpload(this, body);
