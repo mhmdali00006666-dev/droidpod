@@ -26,7 +26,7 @@ const (
 
 // phoneBudgetFor is the budget tsfunnel asks the phone to keep for action.
 func phoneBudgetFor(action string) int64 {
-	if action == "read_list" {
+	if action == "read_list" || action == "termux_run_command" {
 		return longPhoneBudgetMs
 	}
 	return phoneBudgetMs

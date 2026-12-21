@@ -80,6 +80,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		"phone_open_url":           {"url": "https://example.com"},
 		"phone_reply_notification": {"key": "k", "text": "ok"},
 		"phone_read_list":          {"direction": "down"},
+		"phone_termux_run":         {"command": "echo read-only must not run"},
 		"phone_update":             {},
 	}
 	for name, spec := range toolActions {

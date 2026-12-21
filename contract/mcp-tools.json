@@ -1229,6 +1229,51 @@
         "name": "phone_files"
       },
       {
+        "description": "Run a Bash command inside Termux. Requires phone:control, the existing owner script policy, Android RUN_COMMAND permission and Termux allow-external-apps=true. Returns stdout, stderr and exit_code. A timeout or Termux internal error is unknown; inspect Termux before retrying.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "approval_id": {
+              "description": "One-time owner approval id returned when the script policy requires approval.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            },
+            "command": {
+              "description": "Shell command passed to Bash -lc. Treat as powerful: it can read, change or delete Termux-accessible data.",
+              "maxLength": 8192,
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            },
+            "cwd": {
+              "description": "Optional Termux working directory.",
+              "maxLength": 2048,
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            },
+            "stdin": {
+              "description": "Optional standard input, up to 16 KiB.",
+              "maxLength": 16384,
+              "type": "string"
+            },
+            "timeout_ms": {
+              "default": 15000,
+              "description": "How long to wait for the Termux result (milliseconds). If it expires, the command may still be running and outcome is unknown.",
+              "maximum": 40000,
+              "minimum": 1000,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "type": "object"
+        },
+        "name": "phone_termux_run"
+      },
+      {
         "description": "Type Unicode text into focused field, node_id, or target selector (put selector keys inside target, never top-level). Replaces unless append:true. Check value_matches; never resend if submit_sent:true; on no_ime_action click Send.",
         "inputSchema": {
           "additionalProperties": false,

@@ -2,7 +2,7 @@
 
 # MCP tools
 
-24 tools and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
+25 tools and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
 line per node.
 
 | Tool | What it does |
@@ -14,6 +14,7 @@ line per node.
 | `phone_click` | Click by `node_id`, a top-level [selector](#selectors), a `target` selector alias (compatible with `phone_type.target`; do not mix with top-level selector keys), or `x`/`y` (`coord_space: "screenshot"` for image pixels); `long_click`, `double_click` and `return_screenshot`. Never delivered twice |
 | `phone_clipboard` | `{"action":"read"}` returns the first clipboard item's text. `{"action":"write","text":"hello"}` replaces the clipboard without pasting. Both require control access and an unlocked screen. Both are refused while DroidPod or a protected app is visible. |
 | `phone_files` | Bidirectional file transfer (`phone:control`, no screen lease): `copy` (`file_id` → `gallery` or `downloads`), `write` (inline Base64 ≤ 700 KiB with `operation_id`), `list` (`inbox` or `handles`), and `get` (inline Base64 or `metadata`); paired with OAuth binary endpoints `POST /files` and `GET /files/{id}` (up to 8 MiB). See [file transfers](#file-transfers-phone_files-post-files-get-filesid) |
+| `phone_termux_run` | Run one Bash command inside the separately installed Termux app. Requires `phone:control`, the owner's script policy, Android `com.termux.permission.RUN_COMMAND`, and Termux `allow-external-apps=true`. Returns `stdout`, `stderr` and `exit_code`; a timeout is `unknown` because the shell may still be running. |
 | `phone_type` | Set the text of the focused field, of `node_id`, or of the field a `target` [selector](#selectors) names (any Unicode); `append`, `submit` (the field's IME action) |
 | `phone_scroll` | Scroll by `direction`, keep going `until_text` is visible (optional `exact: true`), or swipe between screen or [image coordinates](#image-coordinates) |
 | `phone_drag` | Press, optionally hold (`hold_ms`, default 500 ms for long-press drags; `0` for immediate slider/canvas drags), and drag between nodes, selectors, or screen/[image coordinates](#image-coordinates); `return_screenshot` |
@@ -31,6 +32,20 @@ line per node.
 | `phone_script` | Run synchronous JavaScript on the phone in one call. See [Scripts](#scripts) |
 | `phone_run_script` | Run a saved script by `name`, with `args` |
 | `phone_scripts` | `list`, `get`, `save` or `delete` saved scripts |
+
+## Termux shell access
+
+`phone_termux_run` executes the supplied command as `bash -lc` inside the standard Termux package (`com.termux`). It does not install Termux or require Termux:API.
+
+Before the first call, the phone owner must:
+
+1. Install the standard Termux app.
+2. Grant DroidPod the Android permission **Termux RUN_COMMAND** (`com.termux.permission.RUN_COMMAND`) under Android app permissions.
+3. In Termux, add `allow-external-apps = true` to `~/.termux/termux.properties`, save it, and reopen Termux.
+
+This is a high-privilege shell bridge. Commands run with Termux's UID and access; they can install packages, read or modify Termux files, and delete data. Only grant `phone:control` to trusted clients and use it for commands the owner has authorized. DroidPod routes the call through its existing script-policy and approval system: `off` blocks it, and `saved_only` can require a one-time owner approval bound to the exact command and options.
+
+Arguments: `command` is required (up to 8192 characters); `cwd` and `stdin` are optional; `timeout_ms` is the result-wait budget (1000–40000 ms, default 15000). Output returns `stdout`, `stderr`, `exit_code` and original output lengths. Each output stream is capped at 16 KiB in the response. A timeout after dispatch returns `outcome: "unknown"`: Termux may still be running the command, so inspect Termux before retrying. The timeout does not promise to terminate the shell process.
 
 On Android 10 and older, `phone_screenshot` uses the MediaProjection fallback the user enables in the
 DroidPod app (see `screenshot_consent` in `phone_status`); Android 11+ uses the accessibility screenshot.
