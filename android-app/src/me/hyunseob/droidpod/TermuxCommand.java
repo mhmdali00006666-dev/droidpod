@@ -23,7 +23,7 @@ final class TermuxCommand {
     static final String BASH="/data/data/com.termux/files/usr/bin/bash";
     static final String PATH="com.termux.RUN_COMMAND_PATH", ARGS="com.termux.RUN_COMMAND_ARGUMENTS";
     static final String STDIN="com.termux.RUN_COMMAND_STDIN", WORKDIR="com.termux.RUN_COMMAND_WORKDIR";
-    static final String RUNNER="com.termux.RUN_COMMAND_RUNNER", CALLBACK="com.termux.RUN_COMMAND_PENDING_INTENT";
+    static final String RUNNER="com.termux.RUN_COMMAND_RUNNER", BACKGROUND="com.termux.RUN_COMMAND_BACKGROUND", CALLBACK="com.termux.RUN_COMMAND_PENDING_INTENT";
     static final String LABEL="com.termux.RUN_COMMAND_COMMAND_LABEL";
     static final String RESULT_ACTION="me.hyunseob.droidpod.TERMUX_RESULT";
     private static final int MAX_OUT=16384;
@@ -74,7 +74,7 @@ final class TermuxCommand {
 
     static Intent buildIntent(String command,String cwd,String stdin,PendingIntent result) {
         Intent i=new Intent(ACTION).setComponent(new ComponentName(PACKAGE,SERVICE));
-        i.putExtra(PATH,BASH).putExtra(ARGS,new String[]{"-lc",command}).putExtra(RUNNER,"app-shell").putExtra(LABEL,"DroidPod MCP").putExtra(CALLBACK,result);
+        i.putExtra(PATH,BASH).putExtra(ARGS,new String[]{"-lc",command}).putExtra(RUNNER,"app-shell").putExtra(BACKGROUND,true).putExtra(LABEL,"DroidPod MCP").putExtra(CALLBACK,result);
         if(cwd!=null)i.putExtra(WORKDIR,cwd); if(stdin!=null)i.putExtra(STDIN,stdin); return i;
     }
 
