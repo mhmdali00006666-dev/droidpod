@@ -28,7 +28,8 @@ public class TermuxCommandTest {
         rejected.putString("errmsg", "allow-external-apps is disabled");
         assertTrue(TermuxCommand.hasTermuxError(rejected));
 
-        assertFalse(TermuxCommand.hasTermuxError(new Bundle()));
+        assertTrue(TermuxCommand.hasTermuxError(new Bundle()));
+        assertTrue(TermuxCommand.hasTermuxError(null));
     }
 
     @Test
