@@ -1,5 +1,6 @@
 package me.hyunseob.droidpod;
 
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
@@ -60,9 +61,14 @@ final class TermuxCommand {
         finally { PENDING.remove(id); result.cancel(); }
         if(!received) throw BridgeException.unknown("termux_timeout","Termux may still be running this command. Inspect Termux before retrying.").put("command_may_still_be_running",true);
         Bundle b=pending.result;
-        if(b==null || !b.containsKey("exitCode")) {
-            String err=b==null?"":b.getString("errmsg","");
-            if(b!=null && b.getInt("err",0)!=0) throw BridgeException.notSent("termux_rejected",err.isEmpty()?"Termux rejected the command; check allow-external-apps=true.":err);
+        if (b == null) {
+            throw BridgeException.unknown("termux_result_incomplete","Termux returned no result bundle; inspect Termux before retrying.");
+        }
+        if (hasTermuxError(b)) {
+            String err=b.getString("errmsg","");
+            throw BridgeException.notSent("termux_rejected",err.isEmpty()?"Termux rejected the command; check allow-external-apps=true.":err);
+        }
+        if (!b.containsKey("exitCode")) {
             throw BridgeException.unknown("termux_result_incomplete","Termux returned no exit code; inspect Termux before retrying.");
         }
         String stdout=b.getString("stdout",""), stderr=b.getString("stderr","");
@@ -70,6 +76,12 @@ final class TermuxCommand {
           .put("stdout",clip(stdout)).put("stderr",clip(stderr))
           .put("stdout_original_length",b.getString("stdout_original_length",String.valueOf(stdout.length())))
           .put("stderr_original_length",b.getString("stderr_original_length",String.valueOf(stderr.length())));
+    }
+
+    // Termux uses Activity.RESULT_OK (-1), not zero, for a successful result.
+    static boolean hasTermuxError(Bundle result) {
+        return result != null && result.containsKey("err")
+                && result.getInt("err", Activity.RESULT_CANCELED) != Activity.RESULT_OK;
     }
 
     static Intent buildIntent(String command,String cwd,String stdin,PendingIntent result) {
