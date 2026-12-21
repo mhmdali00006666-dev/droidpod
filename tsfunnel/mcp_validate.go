@@ -311,6 +311,9 @@ func validateToolArgs(toolName string, args map[string]any) *phoneError {
 
 func validateToolArgsErr(name string, args map[string]any) error {
 	action := toolActions[name].action
+	if name == "phone_termux_run" {
+		action = "termux_run_command"
+	}
 	if action == "" {
 		action = name
 	}
