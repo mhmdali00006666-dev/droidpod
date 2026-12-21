@@ -19,18 +19,19 @@ public class TermuxCommandTest {
                 .setAction(TermuxCommand.RESULT_ACTION);
         PendingIntent pending = PendingIntent.getBroadcast(
                 TestApp.app(), 99, callback, PendingIntent.FLAG_UPDATE_CURRENT);
-        Intent run = TermuxCommand.buildIntent("printf 'hello\\n'", "/data/data/com.termux/files/home", "input", pending);
+        Intent run = TermuxCommand.buildIntent(
+                "printf 'hello\\n'", "/data/data/com.termux/files/home", "input", pending);
 
-        assertEquals(TermuxCommand.RUN_ACTION, run.getAction());
-        assertEquals(TermuxCommand.TERMUX_PACKAGE, run.getComponent().getPackageName());
-        assertEquals(TermuxCommand.RUN_SERVICE, run.getComponent().getClassName());
-        assertEquals(TermuxCommand.BASH_PATH, run.getStringExtra(TermuxCommand.EXTRA_COMMAND_PATH));
+        assertEquals(TermuxCommand.ACTION, run.getAction());
+        assertEquals(TermuxCommand.PACKAGE, run.getComponent().getPackageName());
+        assertEquals(TermuxCommand.SERVICE, run.getComponent().getClassName());
+        assertEquals(TermuxCommand.BASH, run.getStringExtra(TermuxCommand.PATH));
         assertArrayEquals(new String[] {"-lc", "printf 'hello\\n'"},
-                run.getStringArrayExtra(TermuxCommand.EXTRA_ARGUMENTS));
-        assertEquals("app-shell", run.getStringExtra(TermuxCommand.EXTRA_RUNNER));
-        assertEquals("/data/data/com.termux/files/home", run.getStringExtra(TermuxCommand.EXTRA_WORKDIR));
-        assertEquals("input", run.getStringExtra(TermuxCommand.EXTRA_STDIN));
-        assertEquals("DroidPod MCP", run.getStringExtra(TermuxCommand.EXTRA_COMMAND_LABEL));
-        assertSame(pending, run.getParcelableExtra(TermuxCommand.EXTRA_PENDING_INTENT));
+                run.getStringArrayExtra(TermuxCommand.ARGS));
+        assertEquals("app-shell", run.getStringExtra(TermuxCommand.RUNNER));
+        assertEquals("/data/data/com.termux/files/home", run.getStringExtra(TermuxCommand.WORKDIR));
+        assertEquals("input", run.getStringExtra(TermuxCommand.STDIN));
+        assertEquals("DroidPod MCP", run.getStringExtra(TermuxCommand.LABEL));
+        assertSame(pending, run.getParcelableExtra(TermuxCommand.CALLBACK));
     }
 }
