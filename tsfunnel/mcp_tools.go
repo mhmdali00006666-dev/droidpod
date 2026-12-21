@@ -31,6 +31,7 @@ var toolActions = map[string]toolSpec{
 	"phone_click":              {"click", true, screenControl, false},
 	"phone_clipboard":          {"clipboard", true, screenControl, false},
 	"phone_files":              {"files", true, screenNone, false},
+	"phone_termux_run":         {"termux_run_command", true, screenNone, true},
 	"phone_type":               {"type", true, screenControl, false},
 	"phone_scroll":             {"scroll", true, screenControl, false},
 	"phone_drag":               {"drag", true, screenControl, false},
@@ -278,6 +279,17 @@ var mcpTools = []map[string]any{
 			"limit":        integer(1, 50, "For list only. Defaults to 20."),
 			"file_id":      fileIDProp,
 			"encoding":     enumProp("Optional for get: base64 (default, <= 700 KiB) or metadata (use GET /files/{id} for binary download).", "base64", "metadata"),
+		}),
+	},
+	{
+		"name": "phone_termux_run",
+		"description": "Run a Bash command inside Termux. Requires phone:control, the existing owner script policy, Android RUN_COMMAND permission and Termux allow-external-apps=true. Returns stdout, stderr and exit_code. Timeout is unknown; the process may continue.",
+		"inputSchema": schema([]string{"command"}, map[string]any{
+			"approval_id": nonblank("One-time owner approval id when the existing policy requires it."),
+			"command": func() map[string]any { p := nonblank("Shell command passed to Bash -lc; it can modify or delete Termux-accessible data."); p["maxLength"] = 8192; return p }(),
+			"cwd": func() map[string]any { p := nonblank("Optional Termux working directory."); p["maxLength"] = 2048; return p }(),
+			"stdin": func() map[string]any { p := prop("string", "Optional standard input."); p["maxLength"] = 16384; return p }(),
+			"timeout_ms": bounded(1000, 40000, 15000, "Result wait budget; timeout does not terminate the command."),
 		}),
 	},
 	{

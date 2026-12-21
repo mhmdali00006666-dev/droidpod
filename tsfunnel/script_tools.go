@@ -134,6 +134,8 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 	switch name {
 	case "phone_script":
 		return a.toolScript(ctx, id, args, caller, hasCaller, control)
+	case "phone_termux_run":
+		return a.toolTermuxRun(ctx, id, args, caller, hasCaller, control)
 	case "phone_run_script":
 		return a.toolRunScript(ctx, id, args, caller, hasCaller, control)
 	case "phone_scripts":
@@ -241,6 +243,26 @@ func (a *App) toolScript(ctx context.Context, id any, args map[string]any, calle
 		}
 		return nil
 	})
+}
+
+
+const termuxRunScriptCode = `var opts = {};
+if (args.cwd !== undefined) opts.cwd = args.cwd;
+if (args.stdin !== undefined) opts.stdin = args.stdin;
+if (args.timeout_ms !== undefined) opts.timeout_ms = args.timeout_ms;
+return termuxRun(args.command, opts);`
+
+func (a *App) toolTermuxRun(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
+	if !control {
+		return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "this connection is read-only and cannot run Termux commands"})
+	}
+	sargs := map[string]any{"command": args["command"]}
+	for _, key := range []string{"cwd", "stdin", "timeout_ms"} {
+		if value, ok := args[key]; ok { sargs[key] = value }
+	}
+	scriptArgs := map[string]any{"code": termuxRunScriptCode, "args": sargs}
+	if approval := optString(args, "approval_id"); approval != "" { scriptArgs["approval_id"] = approval }
+	return a.toolScript(ctx, id, scriptArgs, caller, hasCaller, control)
 }
 
 func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
