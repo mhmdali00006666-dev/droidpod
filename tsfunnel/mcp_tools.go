@@ -285,7 +285,7 @@ var mcpTools = []map[string]any{
 		"name": "phone_termux_run",
 		"description": "Run a Bash command inside Termux. Requires phone:control, the existing owner script policy, Android RUN_COMMAND permission and Termux allow-external-apps=true. Returns stdout, stderr and exit_code. A timeout or Termux internal error is unknown; inspect Termux before retrying.",
 		"inputSchema": schema([]string{"command"}, map[string]any{
-			"approval_id": nonblank("One-time owner approval id when the existing policy requires it."),
+			"approval_id": nonblank("One-time owner approval id returned when the script policy requires approval."),
 			"command": func() map[string]any { p := nonblank("Shell command passed to Bash -lc; it can modify or delete Termux-accessible data."); p["maxLength"] = 8192; return p }(),
 			"cwd": func() map[string]any { p := nonblank("Optional Termux working directory."); p["maxLength"] = 2048; return p }(),
 			"stdin": func() map[string]any { p := prop("string", "Optional standard input."); p["maxLength"] = 16384; return p }(),
