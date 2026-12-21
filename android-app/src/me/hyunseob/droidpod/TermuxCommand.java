@@ -66,7 +66,7 @@ final class TermuxCommand {
         }
         if (hasTermuxError(b)) {
             String err=b.getString("errmsg","");
-            throw BridgeException.notSent("termux_rejected",err.isEmpty()?"Termux rejected the command; check allow-external-apps=true.":err);
+            throw BridgeException.unknown("termux_execution_unknown","Termux reported an internal error; the command may have started. Inspect Termux before retrying. "+err);
         }
         if (!b.containsKey("exitCode")) {
             throw BridgeException.unknown("termux_result_incomplete","Termux returned no exit code; inspect Termux before retrying.");
