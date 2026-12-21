@@ -2,11 +2,13 @@ package me.hyunseob.droidpod;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.os.Bundle;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -14,6 +16,21 @@ import org.robolectric.RobolectricTestRunner;
 /** Verifies DroidPod uses Termux's documented, explicit RUN_COMMAND contract. */
 @RunWith(RobolectricTestRunner.class)
 public class TermuxCommandTest {
+    @Test
+    public void interpretsTermuxResultStatusCodesCorrectly() {
+        Bundle success = new Bundle();
+        success.putInt("err", android.app.Activity.RESULT_OK);
+        success.putInt("exitCode", 7);
+        assertFalse(TermuxCommand.hasTermuxError(success));
+
+        Bundle rejected = new Bundle();
+        rejected.putInt("err", android.app.Activity.RESULT_CANCELED);
+        rejected.putString("errmsg", "allow-external-apps is disabled");
+        assertTrue(TermuxCommand.hasTermuxError(rejected));
+
+        assertFalse(TermuxCommand.hasTermuxError(new Bundle()));
+    }
+
     @Test
     public void buildsExplicitBackgroundBashCommand() {
         Intent callback = new Intent(TestApp.app(), TermuxResultReceiver.class)
