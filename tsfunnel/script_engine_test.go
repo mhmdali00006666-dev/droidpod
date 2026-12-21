@@ -177,6 +177,36 @@ func TestTermuxRunToolCannotBypassOwnerScriptPolicy(t *testing.T) {
 	}
 }
 
+func TestPhoneTermuxRunRoutesThroughScriptPolicy(t *testing.T) {
+	app, bridge := newScriptApp(t, func(req bridgeRequest) any {
+		if req.Action == "termux_run_command" {
+			return map[string]any{"outcome": outcomeSent, "exit_code": 3, "stdout": "out", "stderr": "err"}
+		}
+		return nil
+	})
+	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run",
+		map[string]any{"command": "printf out; printf err >&2; exit 3"})
+	if failed { t.Fatalf("phone_termux_run failed: %s", msg) }
+	out := decode(t, msg)
+	if out["ok"] != true || out["outcome"] != outcomeSent { t.Fatalf("result = %v", out) }
+	result := out["result"].(map[string]any)
+	if result["exit_code"] != float64(3) || result["stdout"] != "out" || result["stderr"] != "err" {
+		t.Fatalf("Termux result = %v", result)
+	}
+	if got := strings.Join(bridge.list(), ","); got != "termux_run_command" {
+		t.Fatalf("bridge actions = %s", got)
+	}
+}
+
+func TestPhoneTermuxRunCannotBypassScriptPolicy(t *testing.T) {
+	app, bridge := newScriptApp(t, nil)
+	if _, err := app.setScriptPolicy(scriptPolicyOff, true); err != nil { t.Fatal(err) }
+	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run",
+		map[string]any{"command": "echo must-not-run"})
+	if !failed { t.Fatalf("expected script policy refusal: %s", msg) }
+	if bridge.count("termux_run_command") != 0 { t.Fatalf("command reached bridge: %v", bridge.list()) }
+}
+
 func TestScriptReadOnlyStepsGiveNotSentOutcome(t *testing.T) {
 	app, _ := newScriptApp(t, nil)
 	out := runTestScript(t, app, fullCaller, `return readField({text_regex: "Total"}, {regex: "([0-9,]+) won"});`, nil)

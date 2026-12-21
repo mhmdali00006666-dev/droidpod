@@ -128,7 +128,11 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 			}
 		}
 	}
-	if pe := validateToolArgs(name, args); pe != nil {
+	validationName := name
+	if name == "phone_termux_run" {
+		validationName = "termux_run_command"
+	}
+	if pe := validateToolArgs(validationName, args); pe != nil {
 		return scriptArgError(id, pe.Msg)
 	}
 	switch name {
