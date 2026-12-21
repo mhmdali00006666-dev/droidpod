@@ -289,7 +289,7 @@ var mcpTools = []map[string]any{
 			"command": func() map[string]any { p := nonblank("Shell command passed to Bash -lc. Treat as powerful: it can read, change or delete Termux-accessible data."); p["maxLength"] = 8192; return p }(),
 			"cwd": func() map[string]any { p := nonblank("Optional Termux working directory."); p["maxLength"] = 2048; return p }(),
 			"stdin": func() map[string]any { p := prop("string", "Optional standard input, up to 16 KiB."); p["maxLength"] = 16384; return p }(),
-			"timeout_ms": bounded(1000, 40000, 15000, "Result wait budget; timeout does not terminate the command."),
+			"timeout_ms": bounded(1000, 40000, 15000, "How long to wait for the Termux result (milliseconds). If it expires, the command may still be running and outcome is unknown."),
 		}),
 	},
 	{
