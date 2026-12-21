@@ -57,6 +57,9 @@ func buildContracts() map[string]argumentContract {
 		if key == "" {
 			key = name
 		}
+		if name == "phone_termux_run" {
+			key = "termux_run_command"
+		}
 		register(key, tool["inputSchema"].(map[string]any))
 	}
 	find := selectorFields()

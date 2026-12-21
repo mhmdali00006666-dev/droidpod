@@ -31,7 +31,7 @@ var toolActions = map[string]toolSpec{
 	"phone_click":              {"click", true, screenControl, false},
 	"phone_clipboard":          {"clipboard", true, screenControl, false},
 	"phone_files":              {"files", true, screenNone, false},
-	"phone_termux_run":         {"termux_run_command", true, screenNone, true},
+	"phone_termux_run":         {"", true, screenControl, true},
 	"phone_type":               {"type", true, screenControl, false},
 	"phone_scroll":             {"scroll", true, screenControl, false},
 	"phone_drag":               {"drag", true, screenControl, false},
