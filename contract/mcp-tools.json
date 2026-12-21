@@ -1229,7 +1229,7 @@
         "name": "phone_files"
       },
       {
-        "description": "Run a Bash command inside Termux. Requires phone:control, the existing owner script policy, Android RUN_COMMAND permission and Termux allow-external-apps=true. Returns stdout, stderr and exit_code. Timeout is unknown; the process may continue.",
+        "description": "Run a Bash command inside Termux. Requires phone:control, the existing owner script policy, Android RUN_COMMAND permission and Termux allow-external-apps=true. Returns stdout, stderr and exit_code. A timeout or Termux internal error is unknown; inspect Termux before retrying.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
