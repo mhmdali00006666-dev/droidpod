@@ -19,8 +19,7 @@ public class TermuxCommandTest {
                 .setAction(TermuxCommand.RESULT_ACTION);
         PendingIntent pending = PendingIntent.getBroadcast(
                 TestApp.app(), 99, callback, PendingIntent.FLAG_UPDATE_CURRENT);
-        Intent run = TermuxCommand.buildRunIntent(
-                TestApp.app(), "printf 'hello\\n'", "/data/data/com.termux/files/home", "input", pending);
+        Intent run = TermuxCommand.buildIntent("printf 'hello\\n'", "/data/data/com.termux/files/home", "input", pending);
 
         assertEquals(TermuxCommand.RUN_ACTION, run.getAction());
         assertEquals(TermuxCommand.TERMUX_PACKAGE, run.getComponent().getPackageName());
