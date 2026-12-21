@@ -66,7 +66,7 @@ final class TermuxCommand {
         }
         if (hasTermuxError(b)) {
             String err=b.getString("errmsg","");
-            throw BridgeException.unknown("termux_execution_unknown","Termux reported an internal error; the command may have started. Inspect Termux before retrying. "+err);
+            throw BridgeException.unknown("termux_execution_unknown","Termux did not confirm successful execution; the command may have started. Inspect Termux before retrying. "+err);
         }
         if (!b.containsKey("exitCode")) {
             throw BridgeException.unknown("termux_result_incomplete","Termux returned no exit code; inspect Termux before retrying.");
@@ -80,8 +80,9 @@ final class TermuxCommand {
 
     // Termux uses Activity.RESULT_OK (-1), not zero, for a successful result.
     static boolean hasTermuxError(Bundle result) {
-        return result != null && result.containsKey("err")
-                && result.getInt("err", Activity.RESULT_CANCELED) != Activity.RESULT_OK;
+        // Absence of the status code cannot confirm that Termux delivered a clean result.
+        return result == null || !result.containsKey("err")
+                || result.getInt("err", Activity.RESULT_CANCELED) != Activity.RESULT_OK;
     }
 
     static Intent buildIntent(String command,String cwd,String stdin,PendingIntent result) {
