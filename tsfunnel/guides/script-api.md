@@ -66,6 +66,7 @@ accept 0–10000 ms, with zero requesting an immediate check. `openUrl` needs
 | `notifications(opts)` | `notifications({package_filter?, limit?, only_replyable?})` | Same as `phone_notifications`. `opts` must be an object when passed. |
 | `replyNotification(opts)` | `replyNotification({reply_key, message, operation_id?, allow_duplicate?})` | Same as `phone_reply_notification`. |
 | `readList(opts)` | `readList({direction?, max_scrolls?, max_items?, within?, item_res_id?, stop_on_text?, exact?, stop_regex?, group_selector?, return_tree?, settle?})` | Same as `phone_read_list` (`return_tree` defaults to `false`). |
+| `termuxRun(command, opts)` | `termuxRun("pwd && ls", {cwd?, stdin?, timeout_ms?})` | Runs one Bash command in Termux and returns `stdout`, `stderr`, `exit_code` and truncation metadata. Requires `phone:control`, Termux's RUN_COMMAND permission and `allow-external-apps=true`. It is subject to the same owner script policy as the calling `phone_script`. |
 | `sleep(ms)` | `sleep(500)` | Takes an integer from 0 to 5000 ms. Timeout, pause and revocation interrupt sleep. |
 | `log(...)` / `console.log(...)` | `log("msg", obj)` | Appends formatted lines to `logs`. |
 | `output(key, value)` | `output("total", 12000)` | Stores JSON value in `outputs[key]`; preserved even if a later step fails. |
@@ -84,6 +85,12 @@ accept 0–10000 ms, with zero requesting an immediate check. `openUrl` needs
   - Returning a very dense 300-node `read()` object directly can hit the script export entry cap (`result_truncated: true`, `result: null`); return only the fields you need.
 - Unknown keys, non-object options, or conflicting modes throw `invalid_args` (`not_sent`) before reaching the phone.
 - Screenshots cannot be taken inside a script; take them with `phone_screenshot` or `return_screenshot:true` on `phone_click`/`phone_drag`/`phone_pinch` outside, then pass `coord_space:"screenshot"` and `screenshot_id` to `click()`/`scroll()`/`drag()`/`pinch()`.
+
+### Termux shell access
+
+`termuxRun()` is a mutating operation. It invokes Termux's documented RUN_COMMAND service with Bash `-lc`; the command and options are passed as data, and a one-time owner approval is bound to their exact digest when the script policy requires one. The owner must install Termux, grant DroidPod `com.termux.permission.RUN_COMMAND`, and set `allow-external-apps = true` in Termux's `~/.termux/termux.properties`.
+
+Termux commands can modify or delete anything accessible to the Termux account. A `timeout_ms` expiry means the result was not received; it does not guarantee that Termux stopped the process. The script returns an `unknown` outcome and must not blindly retry.
 
 ## Errors: Catchable vs Fatal
 

@@ -115,7 +115,7 @@
                 "screenshot_id": {
                   "description": "JPEG id (requires coord_space:\"screenshot\").",
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "width": {
@@ -169,7 +169,7 @@
             "screenshot_id": {
               "description": "JPEG id (requires coord_space:\"screenshot\").",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "zoom": {
@@ -280,7 +280,7 @@
           "properties": {
             "class": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "clickable": {
@@ -297,7 +297,7 @@
             },
             "desc": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "double_click": {
@@ -311,7 +311,7 @@
             },
             "hint": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "index": {
@@ -334,7 +334,7 @@
             "res_id": {
               "description": "Resource id. One leading # is stripped.",
               "minLength": 1,
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "type": "string"
             },
             "return_screenshot": {
@@ -349,7 +349,7 @@
             "screenshot_id": {
               "description": "JPEG id (requires coord_space:\"screenshot\").",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "settle": {
@@ -406,11 +406,11 @@
                 }
               ],
               "description": "Text or selector. Do not mix with top-level selector keys.",
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -419,7 +419,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -428,7 +428,7 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "index": {
@@ -440,12 +440,12 @@
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -499,11 +499,11 @@
                     }
                   ],
                   "description": "Container text, #res_id or selector.",
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "properties": {
                     "class": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "clickable": {
@@ -512,7 +512,7 @@
                     },
                     "desc": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "editable": {
@@ -521,18 +521,18 @@
                     },
                     "hint": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "res_id": {
                       "description": "Resource id. One leading # is stripped.",
                       "minLength": 1,
-                      "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                      "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                       "type": "string"
                     },
                     "text": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "text_regex": {
@@ -555,7 +555,7 @@
             },
             "text": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "text_regex": {
@@ -609,11 +609,11 @@
                 }
               ],
               "description": "Container text, #res_id or selector.",
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -622,7 +622,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -631,18 +631,18 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -1047,7 +1047,7 @@
             "operation_id": {
               "description": "Idempotency key. Required for write, optional for copy.",
               "maxLength": 128,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "query": {
@@ -1229,6 +1229,51 @@
         "name": "phone_files"
       },
       {
+        "description": "Run one shell command with Bash inside Termux (requires phone:control, the owner's script policy, Termux RUN_COMMAND permission and allow-external-apps=true). Commands can modify the phone. Returns stdout, stderr and exit_code. A timeout after dispatch is unknown: inspect Termux before retrying.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "approval_id": {
+              "description": "One-time owner approval id returned when the script policy requires approval.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
+              "type": "string"
+            },
+            "command": {
+              "description": "Shell command passed to Bash -lc. Treat as powerful: it can read, change or delete Termux-accessible data.",
+              "maxLength": 8192,
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
+              "type": "string"
+            },
+            "cwd": {
+              "description": "Optional Termux working directory.",
+              "maxLength": 2048,
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
+              "type": "string"
+            },
+            "stdin": {
+              "description": "Optional standard input, up to 16 KiB.",
+              "maxLength": 16384,
+              "type": "string"
+            },
+            "timeout_ms": {
+              "default": 15000,
+              "description": "How long to wait for the Termux result (milliseconds). If it expires, the command may still be running and outcome is unknown.",
+              "maximum": 40000,
+              "minimum": 1000,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "type": "object"
+        },
+        "name": "phone_termux_run"
+      },
+      {
         "description": "Type Unicode text into focused field, node_id, or target selector (put selector keys inside target, never top-level). Replaces unless append:true. Check value_matches; never resend if submit_sent:true; on no_ime_action click Send.",
         "inputSchema": {
           "additionalProperties": false,
@@ -1314,11 +1359,11 @@
                 }
               ],
               "description": "Input field text or selector.",
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -1327,7 +1372,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -1336,7 +1381,7 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "index": {
@@ -1348,12 +1393,12 @@
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -1407,11 +1452,11 @@
                     }
                   ],
                   "description": "Container text, #res_id or selector.",
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "properties": {
                     "class": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "clickable": {
@@ -1420,7 +1465,7 @@
                     },
                     "desc": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "editable": {
@@ -1429,18 +1474,18 @@
                     },
                     "hint": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "res_id": {
                       "description": "Resource id. One leading # is stripped.",
                       "minLength": 1,
-                      "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                      "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                       "type": "string"
                     },
                     "text": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "text_regex": {
@@ -1577,7 +1622,7 @@
             "screenshot_id": {
               "description": "JPEG id (requires coord_space:\"screenshot\").",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "settle": {
@@ -1592,7 +1637,7 @@
             "until_text": {
               "description": "Scroll until visible (ignores input fields).",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "x1": {
@@ -1798,11 +1843,11 @@
                 }
               ],
               "description": "Start text or selector.",
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -1811,7 +1856,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -1820,7 +1865,7 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "index": {
@@ -1832,12 +1877,12 @@
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -1891,11 +1936,11 @@
                     }
                   ],
                   "description": "Container text, #res_id or selector.",
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "properties": {
                     "class": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "clickable": {
@@ -1904,7 +1949,7 @@
                     },
                     "desc": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "editable": {
@@ -1913,18 +1958,18 @@
                     },
                     "hint": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "res_id": {
                       "description": "Resource id. One leading # is stripped.",
                       "minLength": 1,
-                      "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                      "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                       "type": "string"
                     },
                     "text": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "text_regex": {
@@ -1969,7 +2014,7 @@
             "screenshot_id": {
               "description": "JPEG id (requires coord_space:\"screenshot\").",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "settle": {
@@ -2026,11 +2071,11 @@
                 }
               ],
               "description": "End text or selector.",
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -2039,7 +2084,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -2048,7 +2093,7 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "index": {
@@ -2060,12 +2105,12 @@
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -2119,11 +2164,11 @@
                     }
                   ],
                   "description": "Container text, #res_id or selector.",
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "properties": {
                     "class": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "clickable": {
@@ -2132,7 +2177,7 @@
                     },
                     "desc": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "editable": {
@@ -2141,18 +2186,18 @@
                     },
                     "hint": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "res_id": {
                       "description": "Resource id. One leading # is stripped.",
                       "minLength": 1,
-                      "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                      "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                       "type": "string"
                     },
                     "text": {
                       "minLength": 1,
-                      "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                      "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                       "type": "string"
                     },
                     "text_regex": {
@@ -2404,7 +2449,7 @@
             "screenshot_id": {
               "description": "JPEG id (requires coord_space:\"screenshot\").",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "settle": {
@@ -2579,7 +2624,7 @@
           "properties": {
             "class": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "clickable": {
@@ -2588,7 +2633,7 @@
             },
             "desc": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "editable": {
@@ -2601,18 +2646,18 @@
             },
             "hint": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "package": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "res_id": {
               "description": "Resource id. One leading # is stripped.",
               "minLength": 1,
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "type": "string"
             },
             "return_tree": {
@@ -2630,12 +2675,12 @@
             },
             "text": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "text_gone": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "text_regex": {
@@ -2696,11 +2741,11 @@
                 }
               ],
               "description": "Container text, #res_id or selector.",
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -2709,7 +2754,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -2718,18 +2763,18 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -2925,7 +2970,7 @@
           "properties": {
             "app": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "return_tree": {
@@ -2989,13 +3034,13 @@
             },
             "url": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "wait_package": {
               "description": "Package of the app the link should end in.",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             }
           },
@@ -3070,12 +3115,12 @@
             "operation_id": {
               "description": "Idempotency key.",
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "reply_key": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             }
           },
@@ -3152,11 +3197,11 @@
                 }
               ],
               "description": "Section header text, #res_id or selector.",
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -3165,7 +3210,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -3174,18 +3219,18 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -3203,7 +3248,7 @@
             "item_res_id": {
               "description": "Resource id. One leading # is stripped.",
               "minLength": 1,
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "type": "string"
             },
             "max_items": {
@@ -3234,7 +3279,7 @@
             },
             "stop_on_text": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "stop_regex": {
@@ -3288,11 +3333,11 @@
                 }
               ],
               "description": "Container text, #res_id or selector.",
-              "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+              "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
               "properties": {
                 "class": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "clickable": {
@@ -3301,7 +3346,7 @@
                 },
                 "desc": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "editable": {
@@ -3310,18 +3355,18 @@
                 },
                 "hint": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "res_id": {
                   "description": "Resource id. One leading # is stripped.",
                   "minLength": 1,
-                  "pattern": "[^#\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]|#[\\s\\S]*#",
+                  "pattern": "[^#\\x00-\\x20\\x85   -‍    ⁠　﻿]|#[\\s\\S]*#",
                   "type": "string"
                 },
                 "text": {
                   "minLength": 1,
-                  "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+                  "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
                   "type": "string"
                 },
                 "text_regex": {
@@ -3373,7 +3418,7 @@
           "properties": {
             "approval_id": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "args": {
@@ -3410,7 +3455,7 @@
           "properties": {
             "approval_id": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "args": {
@@ -3456,7 +3501,7 @@
             },
             "approval_id": {
               "minLength": 1,
-              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "pattern": "[^\\x00-\\x20\\x85   -‍    ⁠　﻿]",
               "type": "string"
             },
             "code": {

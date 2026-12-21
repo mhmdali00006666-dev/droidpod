@@ -121,6 +121,62 @@ func TestScriptRunsStepsAndReturns(t *testing.T) {
 	}
 }
 
+
+func TestTermuxRunScriptToolUsesPolicyAndReturnsCommandOutput(t *testing.T) {
+	app, bridge := newScriptApp(t, func(req bridgeRequest) any {
+		if req.Action == "termux_run_command" {
+			return map[string]any{
+				"outcome": outcomeSent,
+				"exit_code": 7,
+				"stdout": "output",
+				"stderr": "failure",
+			}
+		}
+		return nil
+	})
+	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run", map[string]any{
+		"command": "printf output; printf failure >&2; exit 7",
+		"cwd": "/data/data/com.termux/files/home",
+		"stdin": "",
+		"timeout_ms": 15000,
+	})
+	if failed {
+		t.Fatalf("phone_termux_run failed: %s", msg)
+	}
+	out := decode(t, msg)
+	if out["ok"] != true || out["outcome"] != outcomeSent {
+		t.Fatalf("phone_termux_run = %v", out)
+	}
+	result, _ := out["result"].(map[string]any)
+	if result["exit_code"] != float64(7) || result["stdout"] != "output" || result["stderr"] != "failure" {
+		t.Fatalf("Termux result = %v", result)
+	}
+	if got := strings.Join(bridge.list(), ","); got != "termux_run_command" {
+		t.Fatalf("phone actions = %s", got)
+	}
+	params := bridge.params[0]
+	if params["command"] != "printf output; printf failure >&2; exit 7" ||
+		params["cwd"] != "/data/data/com.termux/files/home" ||
+		params["stdin"] != "" || params["timeout_ms"] != float64(15000) {
+		t.Fatalf("Termux params = %v", params)
+	}
+}
+
+func TestTermuxRunToolCannotBypassOwnerScriptPolicy(t *testing.T) {
+	app, bridge := newScriptApp(t, nil)
+	if _, err := app.setScriptPolicy(scriptPolicyOff, true); err != nil {
+		t.Fatal(err)
+	}
+	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run",
+		map[string]any{"command": "echo should-not-run"})
+	if !failed {
+		t.Fatalf("expected the off policy to refuse phone_termux_run: %s", msg)
+	}
+	if bridge.count("termux_run_command") != 0 {
+		t.Fatalf("Termux command reached the phone while scripts were off: %v", bridge.list())
+	}
+}
+
 func TestScriptReadOnlyStepsGiveNotSentOutcome(t *testing.T) {
 	app, _ := newScriptApp(t, nil)
 	out := runTestScript(t, app, fullCaller, `return readField({text_regex: "Total"}, {regex: "([0-9,]+) won"});`, nil)
