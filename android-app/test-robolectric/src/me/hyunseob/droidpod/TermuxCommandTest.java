@@ -3,6 +3,7 @@ package me.hyunseob.droidpod;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.app.PendingIntent;
 import android.content.Intent;
@@ -29,6 +30,7 @@ public class TermuxCommandTest {
         assertArrayEquals(new String[] {"-lc", "printf 'hello\\n'"},
                 run.getStringArrayExtra(TermuxCommand.ARGS));
         assertEquals("app-shell", run.getStringExtra(TermuxCommand.RUNNER));
+        assertTrue(run.getBooleanExtra(TermuxCommand.BACKGROUND, false));
         assertEquals("/data/data/com.termux/files/home", run.getStringExtra(TermuxCommand.WORKDIR));
         assertEquals("input", run.getStringExtra(TermuxCommand.STDIN));
         assertEquals("DroidPod MCP", run.getStringExtra(TermuxCommand.LABEL));
