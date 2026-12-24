@@ -26,3 +26,12 @@ body{background:#080c10;padding:10px}
 @media(min-width:700px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1100px){.cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:1600px){.cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+.camera{cursor:zoom-in}.camera:focus-visible{outline:2px solid #8bd9ff;outline-offset:2px}
+.camera-modal{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:14px;background:rgba(0,0,0,.9);backdrop-filter:blur(5px)}
+.camera-modal-panel{position:relative;width:min(96vw,1500px);max-height:96vh;display:flex;align-items:center;justify-content:center}
+.camera-modal .camera{width:100%;max-height:94vh;border:2px solid #637384;cursor:default;box-shadow:0 18px 65px #000}
+.camera-modal .camera.active{border-color:#20d878;box-shadow:0 0 0 2px #20d87866,0 18px 65px #000}
+.camera-modal .camera-view{aspect-ratio:16/9;max-height:80vh}
+.camera-modal .camera-blank{min-height:220px}
+.camera-modal-close{position:absolute;z-index:5;top:7px;left:7px;width:42px;height:42px;border:1px solid #8795a3;border-radius:50%;background:#111b;color:#fff;font-size:28px;line-height:1;cursor:pointer}
