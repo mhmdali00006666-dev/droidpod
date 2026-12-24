@@ -864,7 +864,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static boolean isOwnOverlay(AccessibilityWindowInfo w) {
         if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return false;
         if (AgentOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) return true;
-        return BridgeService.PACKAGE.equals(windowPackage(w));
+        return BridgeService.isDroidPodPackage(windowPackage(w));
     }
 
     private List<AccessibilityWindowInfo> windowsSafe() {
@@ -1110,7 +1110,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (blocked != null) throw BridgeException.blockedApp(blocked);
         if (!alsoOwnUi) return;
         for (AccessibilityWindowInfo w : ws) {
-            if (BridgeService.PACKAGE.equals(windowPackage(w))) {
+            if (BridgeService.isDroidPodPackage(windowPackage(w))) {
                 throw BridgeException.guarded("protected_ui",
                         "DroidPod's own screen cannot be operated or captured remotely.");
             }
@@ -1121,7 +1121,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     static String ownSafe(AccessibilityNodeInfo n, String s) {
         if (s.isEmpty()) return s;
         CharSequence pkg = n.getPackageName();
-        if (pkg == null || !BridgeService.PACKAGE.contentEquals(pkg)) return s;
+        if (pkg == null || !BridgeService.isDroidPodPackage(pkg.toString())) return s;
         return Prefs.redactOwnSecrets(s);
     }
 
@@ -1140,13 +1140,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /** What protected apps' notifications say, as of the last {@link #sensitiveOnScreen}; empty while the guard is off. */
     private static volatile Set<String> hiddenTexts = Collections.emptySet();
 
-    private static final String ACTIVITY_LOG_ID = BridgeService.PACKAGE + ":id/activity_log";
-
-    /** A view of DroidPod's own that shows the activity log: what one client did is not for another to read. */
+    /** An activity log from either DroidPod install is private to that install's owner. */
     static boolean isActivityLogNode(AccessibilityNodeInfo n) {
         CharSequence pkg = n.getPackageName();
-        return pkg != null && BridgeService.PACKAGE.contentEquals(pkg)
-                && ACTIVITY_LOG_ID.equals(n.getViewIdResourceName());
+        if (pkg == null) return false;
+        String name = pkg.toString();
+        return BridgeService.isDroidPodPackage(name)
+                && (name + ":id/activity_log").equals(n.getViewIdResourceName());
     }
 
     /**
@@ -3088,7 +3088,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private void guardEditor(ImeEditor e) throws BridgeException {
-        if (BridgeService.PACKAGE.equals(e.pkg)) {
+        if (BridgeService.isDroidPodPackage(e.pkg)) {
             throw BridgeException.guarded("protected_ui", "DroidPod cannot be operated remotely.");
         }
         if (Prefs.sensitiveGuardEnabled(this) && Prefs.sensitiveApps(this).covers(e.pkg)) {
@@ -3133,7 +3133,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private boolean otherApp(AccessibilityWindowInfo w, String pkg) throws BridgeException {
         String own = windowPackage(w);
         if (own == null || own.isEmpty() || own.equals(pkg)) return false;
-        if (BridgeService.PACKAGE.equals(own)) {
+        if (BridgeService.isDroidPodPackage(own)) {
             throw BridgeException.guarded("protected_ui",
                     "DroidPod's own screen cannot be operated or captured remotely.");
         }
@@ -3386,7 +3386,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Snapshot before = snapshot();
         boolean imeBefore = imeBounds(windowsSafe()) != null;
         if (isProtectedNode(target)) throw BridgeException.blockedApp(str(target.getPackageName()));
-        if (BridgeService.PACKAGE.equals(str(target.getPackageName()))) {
+        if (BridgeService.isDroidPodPackage(str(target.getPackageName()))) {
             throw BridgeException.guarded("protected_ui", "DroidPod cannot be operated remotely.");
         }
         JSONObject out = new JSONObject();
@@ -5040,7 +5040,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
             }
             if (isProtectedNode(focused)) throw BridgeException.blockedApp(str(focused.getPackageName()));
-            if (BridgeService.PACKAGE.equals(str(focused.getPackageName()))) {
+            if (BridgeService.isDroidPodPackage(str(focused.getPackageName()))) {
                 throw BridgeException.guarded("protected_ui", "DroidPod cannot be operated remotely.");
             }
             if (editor != null) {
@@ -5172,7 +5172,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
         }
         if (isProtectedNode(field)) throw BridgeException.blockedApp(str(field.getPackageName()));
-        if (BridgeService.PACKAGE.equals(str(field.getPackageName()))) {
+        if (BridgeService.isDroidPodPackage(str(field.getPackageName()))) {
             throw BridgeException.guarded("protected_ui", "DroidPod cannot be operated remotely.");
         }
         if (enter) {
@@ -5276,7 +5276,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
         }
         if (isProtectedNode(field)) throw BridgeException.blockedApp(str(field.getPackageName()));
-        if (BridgeService.PACKAGE.equals(str(field.getPackageName()))) {
+        if (BridgeService.isDroidPodPackage(str(field.getPackageName()))) {
             throw BridgeException.guarded("protected_ui", "DroidPod cannot be operated remotely.");
         }
         if (now() >= deadline) {

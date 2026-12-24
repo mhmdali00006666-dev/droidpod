@@ -110,7 +110,8 @@ final class GuardAppList {
                 PhoneAccessibilityService.SYSTEM_UI,
                 launcher != null && launcher.activityInfo != null ? launcher.activityInfo.packageName : null,
                 keyboard != null ? keyboard.getPackageName() : null,
-                ctx.getPackageName()}) {
+                BridgeService.PACKAGE,
+                "me.hyunseob.droidpod"}) {
             if (pkg != null) out.put(pkg, name(pm, pkg));
         }
         return out;

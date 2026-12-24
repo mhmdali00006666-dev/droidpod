@@ -17,7 +17,7 @@ import org.json.JSONObject;
  * and answers with what the test set.
  */
 final class FakeTsfunnel implements AutoCloseable {
-    private static final int CONTROL_PORT = 18788;
+    private static final int CONTROL_PORT = BridgeService.LOCAL_CONTROL_PORT;
 
     private final ServerSocket server;
     private final LocalLink link = new LocalLink(TestApp.linkSecret());

@@ -37,7 +37,7 @@
   {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Notification shade","bounds":[0,0,320,470]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470]}],"truncated":false,"node_count":1}
     [10001] TextView "Your code is 493817" [0,0,320,40]
 == DroidPod's own screen: the code and the webhook are blanked out
-  {"format":"compact","package":"me.hyunseob.droidpod","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"me.hyunseob.droidpod","title":"DroidPod","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":5}
+  {"format":"compact","package":"me.hyunseob.droidpod.parallel","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"me.hyunseob.droidpod.parallel","title":"DroidPod","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":5}
     [11001] TextView "Pairing code" [0,0,320,40]
     [11002] TextView "[hidden]" desc="Pairing code [hidden]" [0,40,320,80]
     [11003] EditText "[hidden]" edit [0,80,320,120]

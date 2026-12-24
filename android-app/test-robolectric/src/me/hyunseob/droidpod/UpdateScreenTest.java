@@ -80,7 +80,7 @@ public class UpdateScreenTest {
         s.tap("Update");
         s.confirmDialog();
         assertTrue(log.text(), log.text().contains(
-                "opens: android.settings.MANAGE_UNKNOWN_APP_SOURCES package:me.hyunseob.droidpod"));
+                "opens: android.settings.MANAGE_UNKNOWN_APP_SOURCES package:me.hyunseob.droidpod.parallel"));
         assertTrue("nothing is downloaded without it", github.asked.isEmpty());
 
         packages.setCanRequestPackageInstalls(true);

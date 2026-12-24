@@ -352,7 +352,11 @@ public class BridgeControlTest {
             log.effects();
             push(log, "a message from WhatsApp", notification("com.whatsapp", "Alice", "hi"));
             push(log, "a notification with no package", new JSONObject().put("title", "x"));
-            push(log, "DroidPod's own notification", notification("me.hyunseob.droidpod", "DroidPod", "Serving"));
+            push(log, "DroidPod's own notification",
+                    notification("me.hyunseob.droidpod", "DroidPod", "Serving"));
+            org.junit.Assert.assertFalse("the parallel install's notification is also private",
+                    Webhooks.dispatchNotificationWebhook(TestApp.app(),
+                            notification("me.hyunseob.droidpod.parallel", "DroidPod Parallel", "Serving")));
             push(log, "a password manager's notification", notification("com.x8bit.bitwarden", "Bitwarden", "Vault unlocked"));
             StringBuilder longText = new StringBuilder();
             for (int i = 0; i < 4100; i++) longText.append((char) ('a' + i % 26));

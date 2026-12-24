@@ -21,11 +21,11 @@ const (
 )
 
 // localFileURL derives the sibling LocalLink path (e.g. /rpc/file-upload) from
-// a.localRPCURL (e.g. http://127.0.0.1:18787/rpc).
+// a.localRPCURL (e.g. http://127.0.0.1:28787/rpc).
 func (a *App) localFileURL(path string) string {
 	u, err := url.Parse(a.localRPCURL)
 	if err != nil {
-		return "http://127.0.0.1:18787" + path
+		return "http://127.0.0.1:28787" + path
 	}
 	u.Path = path
 	u.RawQuery = ""
