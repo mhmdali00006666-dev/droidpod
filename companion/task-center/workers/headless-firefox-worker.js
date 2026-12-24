@@ -45,11 +45,13 @@ async function runBrowserTask(task, ctx) {
     while (!ctx.signal.aborted && Date.now() - startAt < MAX_SESSION_MS) {
       if (demoPlay && !videoOpened && !videoPlayAttempted && frames >= 4) {
         videoPlayAttempted = true;
-        const found = await wd(PORT, `${path}/execute/sync`, 'POST', { script: 'const a=[...document.querySelectorAll("a")].find(x=>{try{const u=new URL(x.href,location.href);return u.hostname.endsWith("youtube.com")&&u.pathname==="/watch"&&u.searchParams.has("v")&&x.getClientRects().length>0}catch(e){return false}});if(!a)return {href:null,links:[...document.querySelectorAll("a")].length};const r=a.getBoundingClientRect();return {href:a.href,x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),width:innerWidth,height:innerHeight};', args: [] }).catch(() => null);
+        const found = await wd(PORT, `${path}/execute/sync`, 'POST', { script: 'const here=new URL(location.href);if(here.hostname.endsWith("youtube.com")&&here.pathname==="/watch"&&here.searchParams.has("v"))return {href:location.href,direct:true,x:Math.floor(innerWidth/2),y:Math.floor(innerHeight/2),width:innerWidth,height:innerHeight};const a=[...document.querySelectorAll("a")].find(x=>{try{const u=new URL(x.href,location.href);return u.hostname.endsWith("youtube.com")&&u.pathname==="/watch"&&u.searchParams.has("v")&&x.getClientRects().length>0}catch(e){return false}});if(!a)return {href:null,links:[...document.querySelectorAll("a")].length};const r=a.getBoundingClientRect();return {href:a.href,direct:false,x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),width:innerWidth,height:innerHeight};', args: [] }).catch(() => null);
         if (found && found.href) {
-          await wd(PORT, `${path}/actions`, 'POST', { actions: [{ type:'pointer', id:'mouse', parameters:{pointerType:'mouse'}, actions:[{type:'pointerMove',duration:150,x:found.x,y:found.y},{type:'pointerDown',button:0},{type:'pointerUp',button:0}] }] }).catch(() => {});
-          await ctx.reportAction({ action:'click', x:found.x, y:found.y, width:found.width, height:found.height, target:'اختيار أول فيديو من نتائج YouTube' });
-          await sleep(3500, undefined, { signal:ctx.signal });
+          if (!found.direct) {
+            await wd(PORT, `${path}/actions`, 'POST', { actions: [{ type:'pointer', id:'mouse', parameters:{pointerType:'mouse'}, actions:[{type:'pointerMove',duration:150,x:found.x,y:found.y},{type:'pointerDown',button:0},{type:'pointerUp',button:0}] }] }).catch(() => {});
+            await ctx.reportAction({ action:'click', x:found.x, y:found.y, width:found.width, height:found.height, target:'اختيار أول فيديو من نتائج YouTube' });
+            await sleep(3500, undefined, { signal:ctx.signal });
+          }
           const first = await wd(PORT, `${path}/execute/sync`, 'POST', { script:'const v=document.querySelector("video");if(!v)return {found:false};v.muted=true;v.play().catch(()=>{});return {found:true,paused:v.paused,readyState:v.readyState,currentTime:v.currentTime};', args:[] }).catch(() => ({found:false}));
           await sleep(1200, undefined, { signal:ctx.signal });
           const second = await wd(PORT, `${path}/execute/sync`, 'POST', { script:'const v=document.querySelector("video");return v?{found:true,paused:v.paused,readyState:v.readyState,currentTime:v.currentTime}:{found:false};', args:[] }).catch(() => ({found:false}));
