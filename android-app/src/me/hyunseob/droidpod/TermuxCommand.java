@@ -26,7 +26,7 @@ final class TermuxCommand {
     static final String STDIN="com.termux.RUN_COMMAND_STDIN", WORKDIR="com.termux.RUN_COMMAND_WORKDIR";
     static final String RUNNER="com.termux.RUN_COMMAND_RUNNER", BACKGROUND="com.termux.RUN_COMMAND_BACKGROUND", CALLBACK="com.termux.RUN_COMMAND_PENDING_INTENT";
     static final String LABEL="com.termux.RUN_COMMAND_COMMAND_LABEL";
-    static final String RESULT_ACTION="me.hyunseob.droidpod.TERMUX_RESULT";
+    static final String RESULT_ACTION="me.hyunseob.droidpod.parallel.TERMUX_RESULT";
     private static final int MAX_OUT=16384;
     private static final ConcurrentHashMap<String, Pending> PENDING=new ConcurrentHashMap<>();
     private static final class Pending { final CountDownLatch latch=new CountDownLatch(1); volatile Bundle result; }

@@ -108,6 +108,7 @@ echo "[2/4] aapt2 + javac (app)..."
   -I "$ANDROID_JAR" \
   --manifest "$DIR/AndroidManifest.xml" \
   --java "$OUT/gen" \
+  --custom-package me.hyunseob.droidpod \
   "$OUT/res.zip"
 find "$DIR/src" "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
 javac -encoding UTF-8 -source 11 -target 11 -Xlint:-options \

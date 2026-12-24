@@ -131,6 +131,25 @@ fi
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex" "$BUILD/native/lib/$TARGET_ABI"
+
+# Build a parallel Android package while retaining the existing Java namespace.
+APP_ID="${APP_ID:-me.hyunseob.droidpod.parallel}"
+APP_R_PACKAGE="${APP_R_PACKAGE:-me.hyunseob.droidpod}"
+[[ "$APP_ID" =~ ^[A-Za-z_][A-Za-z0-9_.]*$ ]] || die "Invalid APP_ID."
+[[ "$APP_R_PACKAGE" =~ ^[A-Za-z_][A-Za-z0-9_.]*$ ]] || die "Invalid APP_R_PACKAGE."
+APP_MANIFEST="$BUILD/AndroidManifest.xml"
+python3 - "$DIR/AndroidManifest.xml" "$APP_MANIFEST" "$APP_ID" <<'PYMANIFEST'
+from pathlib import Path
+import re
+import sys
+source, target, package = sys.argv[1:]
+text = Path(source).read_text()
+text, count = re.subn(r'(<manifest\\b[^>]*\\bpackage="")[^"]+(")',
+                      lambda m: m.group(1) + package + m.group(2), text, count=1)
+if count != 1:
+    raise SystemExit("Could not set application package in manifest.")
+Path(target).write_text(text)
+PYMANIFEST
 cp "$TSBIN" "$BUILD/native/lib/$TARGET_ABI/libtsfunnel.so"
 chmod 755 "$BUILD/native/lib/$TARGET_ABI/libtsfunnel.so"
 
@@ -141,7 +160,8 @@ echo "[2/6] aapt2 link..."
 "$BT/aapt2" link \
   -o "$BUILD/unaligned.apk" \
   -I "$ANDROID_JAR" \
-  --manifest "$DIR/AndroidManifest.xml" \
+  --manifest "$APP_MANIFEST" \
+  --custom-package "$APP_R_PACKAGE" \
   --java "$BUILD/gen" \
   "$BUILD/res.zip"
 

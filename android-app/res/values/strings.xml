@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App & Services -->
-    <string name="app_name" translatable="false">DroidPod</string>
+    <string name="app_name" translatable="false">DroidPod Parallel</string>
     <string name="service_accessibility_label">DroidPod Accessibility</string>
     <string name="service_notifications_label">DroidPod Notifications</string>
 
