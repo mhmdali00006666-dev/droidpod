@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="me.hyunseob.droidpod.parallel"
     android:versionCode="32"
-    android:versionName="0.12.1">
+    android:versionName="0.12.0">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
 
