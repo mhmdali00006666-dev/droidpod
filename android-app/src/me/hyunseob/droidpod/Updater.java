@@ -248,6 +248,7 @@ final class Updater {
             if (job != null) return;
             deleteDownloads(ctx);
             abandonSessions(ctx);
+            cancelConfirmationNotification(ctx);
         });
     }
 
@@ -634,10 +635,8 @@ final class Updater {
         }
         j.ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit().remove(Prefs.KEY_UPDATE_FROM).apply();
         NotificationManager nm = (NotificationManager) j.ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) {
-            nm.cancel(NOTIFICATION_ID);
-            nm.cancel(CONFIRM_NOTIFICATION_ID);
-        }
+        if (nm != null) nm.cancel(NOTIFICATION_ID);
+        cancelConfirmationNotification(j.ctx);
         Log.w(TAG, "update to " + j.version + " ended: " + code);
     }
 
@@ -763,6 +762,11 @@ final class Updater {
         } catch (RuntimeException e) {
             Log.w(TAG, "update notification failed: " + e.getClass().getSimpleName());
         }
+    }
+
+    private static void cancelConfirmationNotification(Context ctx) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(CONFIRM_NOTIFICATION_ID);
     }
 
     /**

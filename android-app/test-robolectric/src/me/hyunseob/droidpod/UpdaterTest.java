@@ -480,6 +480,14 @@ public class UpdaterTest {
     public void theNewVersionSaysThatItWorkedAndCleansUp() throws Exception {
         TestApp.prefs().edit().putString(Prefs.KEY_UPDATE_FROM, "0.0.1")
                 .putString(Prefs.KEY_UPDATE_LATEST, Updater.currentVersion(ctx)).commit();
+        NotificationChannel confirmationChannel = new NotificationChannel(
+                "droidpod_update_confirm", "Updates", NotificationManager.IMPORTANCE_HIGH);
+        notifications().createNotificationChannel(confirmationChannel);
+        notifications().notify(4, new Notification.Builder(ctx, confirmationChannel.getId())
+                .setSmallIcon(R.drawable.ic_stat_droidpod)
+                .setContentTitle("Confirm the DroidPod update")
+                .build());
+        assertNotNull("a stale confirmation notification exists before the replaced process starts", confirmationNotification());
         File dir = new File(ctx.getNoBackupFilesDir(), "update");
         assertTrue(dir.mkdirs());
         Files.write(new File(dir, "droidpod.apk").toPath(), APK);
@@ -487,6 +495,7 @@ public class UpdaterTest {
                 .createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
         start();
         assertEquals("DroidPod is now " + Updater.currentVersion(ctx), notification());
+        assertNull("a confirmation notification from the replaced process is cleared", confirmationNotification());
         assertEquals("", BridgeState.get().updateLatest);
         assertEquals(0, downloads().length);
         assertEquals(0, sessions().size());

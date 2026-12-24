@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import java.io.IOException;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -73,6 +74,18 @@ public class DiagnosticsTest {
         assertTrue(report().contains("TLS failures 2"));
         assertTrue(report().contains("Saved sample"));
         assertTrue(report().contains("Listener ready ·"));
+    }
+
+    @Test public void failureClassifiesNestedSocketCauses() {
+        Exception connect = new IOException("control wrapper",
+                new RuntimeException("platform wrapper", new java.net.ConnectException("refused")));
+        assertEquals("connect", Diagnostics.failure(connect));
+
+        Exception timeout = new IOException("control wrapper",
+                new RuntimeException("platform wrapper", new java.net.SocketTimeoutException("timed out")));
+        assertEquals("timeout", Diagnostics.failure(timeout));
+
+        assertEquals("refused", Diagnostics.failure(new LocalLink.LinkException(false, "not sent", null)));
     }
 
     @Test public void unchangedTrafficKeepsLatestObservationAfterDisconnectAndRestart() throws Exception {
