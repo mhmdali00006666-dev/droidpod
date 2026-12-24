@@ -3,7 +3,7 @@
 إضافة محلية مستقلة لـDroidPod، لا تستبدل التطبيق ولا تغيّر ملف APK. تتكوّن من ميزتين تعملان معاً:
 
 1. **مدير المهام:** عشر خانات، طابور FIFO، حالات تشغيل/إيقاف مؤقت/استئناف/إيقاف نهائي، وحدود موارد قابلة للضبط.
-2. **جدار المراقبة:** نافذة لكل مهمة، سجل الأحداث، رسائل العامل والمستخدم والأدوات، التقدم، رابط جلسة المتصفح، وآخر صورة حقيقية يرسلها العامل.
+2. **جدار المراقبة:** عشر شاشات ثابتة مثل جدار كاميرات المراقبة؛ سوداء عند عدم وجود عامل نشط، وخضراء عند اتصال العامل وتنفيذه للمهمة، مع آخر لقطة شاشة حقيقية ومؤشر موضع النقر وحركة التحكم وسجل الأحداث.
 
 ## ما ينجزه النظام وما لا ينجزه
 
@@ -23,12 +23,12 @@
 
 ## تثبيت على Termux
 
-نزّل ملف `droidpod-task-center-v0.2.1.zip` إلى مجلد Download في الهاتف. داخل Termux فكّه ثم شغّل سكربت التثبيت مع مسار الحزمة؛ يتحقق السكربت من سلامتها ويشغّل الاختبارات قبل التثبيت. لا يلمس APK DroidPod:
+نزّل ملف `droidpod-task-center-v0.3.0.zip` إلى مجلد Download في الهاتف. داخل Termux فكّه ثم شغّل سكربت التثبيت مع مسار الحزمة؛ يتحقق السكربت من سلامتها ويشغّل الاختبارات قبل التثبيت. لا يلمس APK DroidPod:
 
 ```sh
 mkdir -p "$HOME/task-center-installer"
-unzip -o "$HOME/storage/downloads/droidpod-task-center-v0.2.1.zip" -d "$HOME/task-center-installer"
-bash "$HOME/task-center-installer/task-center/termux/install-phone.sh" "$HOME/storage/downloads/droidpod-task-center-v0.2.1.zip"
+unzip -o "$HOME/storage/downloads/droidpod-task-center-v0.3.0.zip" -d "$HOME/task-center-installer"
+bash "$HOME/task-center-installer/task-center/termux/install-phone.sh" "$HOME/storage/downloads/droidpod-task-center-v0.3.0.zip"
 ```
 
 يتطلب Node.js 20 أو أحدث. لا توجد تبعيات npm خارجية. مفتاح لوحة التحكم لا يُضمّن في الحزمة ويُنشأ محلياً أول مرة:
@@ -78,10 +78,10 @@ http://127.0.0.1:8789
 - `POST /api/workers/register` — تسجيل عامل مع القدرات `background`, `browser`, `phone`.
 - `GET /api/workers/{id}/next` — أخذ المهمة التالية المتوافقة.
 - `POST /api/workers/{id}/heartbeat` — نبض الاتصال، أو تأكيد التوقف باستخدام `ackCancelTaskId` بعد انتهاء العمل فعلياً.
-- `POST /api/workers/{id}/events` — إرسال `log`, `message`, `progress`, `url`, أو `screen`.
+- `POST /api/workers/{id}/events` — إرسال `log`, `message`, `progress`, `url`, أو `screen` أو `action`.
 - `POST /api/workers/{id}/complete` — إنهاء المهمة بنجاح أو فشل.
 
-توفّر `lib/worker-client.js` عميل Node جاهزاً للتسجيل وإرسال الأحداث والتقدم والصور والنبضات. مثال استدعاء:
+توفّر `lib/worker-client.js` عميل Node جاهزاً للتسجيل وإرسال الأحداث والتقدم والصور وأحداث النقر والنبضات. استخدم `reportScreen` لإرسال لقطة فعلية، و`reportAction` لإرسال نوع التفاعل وإحداثياته ضمن أبعاد الصورة حتى يظهر مؤشر النقر فوق الموضع الصحيح:
 
 ```js
 const { TaskCenterWorker } = require('./lib/worker-client');
@@ -94,7 +94,7 @@ const worker = new TaskCenterWorker({
 await worker.connect();
 ```
 
-تستلم `worker.run(handler)` المهمة، وتمرر إلى المعالج `signal` للإلغاء و`report(event)` لإرسال النتائج. عند طلب الإيقاف، لا يؤكد العميل تحرير حجز شاشة الهاتف إلا بعد عودة المعالج وتوقفه فعلياً.
+تستلم `worker.run(handler)` المهمة، وتمرر إلى المعالج `signal` للإلغاء و`report(event)` و`reportScreen(image, dimensions)` و`reportAction(action)` لإرسال البيانات. على العامل الذي ينفذ واجهة رسومية أن يلتقط الشاشة فعلياً ويرسلها دورياً، وأن يبلغ عن كل نقرة أو تمرير مع الإحداثيات وأبعاد الصورة. هذه الدوال لا تصنع لقطات ولا تستنتج النقرات من تلقاء نفسها. عند طلب الإيقاف، لا يؤكد العميل تحرير حجز شاشة الهاتف إلا بعد عودة المعالج وتوقفه فعلياً.
 
 صورة الشاشة يجب أن تكون Data URL بصيغة PNG أو JPEG أو WebP وبحد أقصى 900 KiB. تُحفظ آخر صورة في الذاكرة فقط ولا تُكتب ضمن سجل المهام. تحفظ السجلات النصية حتى آخر 100 حدث لكل مهمة.
 

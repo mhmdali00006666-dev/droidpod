@@ -13,3 +13,44 @@
 .login-card form { display: grid; gap: 12px; margin-top: 20px; }
 .login-card input { width: 100%; direction: ltr; text-align: left; letter-spacing: .08em; }
 .login-card code { color: #9bd5bd; }
+
+/* CCTV-style ten-slot monitoring wall */
+.task-wall{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;align-items:start}
+.camera-tile{min-width:0;overflow:hidden;border:1px solid #202a36;border-radius:10px;background:#030507;color:#e8eef5;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.camera-tile.is-live{border-color:#20c875;box-shadow:0 0 0 1px rgba(32,200,117,.28),0 0 18px rgba(32,200,117,.13)}
+.camera-head{min-height:42px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;gap:7px;background:#111821;border-bottom:1px solid #26313d}
+.camera-tile.is-live .camera-head{background:#0b2519;border-bottom-color:#176b42}
+.camera-head-left{display:flex;min-width:0;flex-direction:column;gap:1px}
+.camera-number{font-size:9px;font-weight:800;letter-spacing:.12em;color:#8594a7}
+.camera-name{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camera-state{flex:none;border-radius:4px;padding:3px 6px;font-size:9px;font-weight:800;background:#202630;color:#a6b0bc}
+.camera-state.live{color:#062513;background:#39e58d;box-shadow:0 0 12px rgba(57,229,141,.28)}
+.camera-view{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;overflow:hidden;background:#000}
+.camera-frame-stage{position:relative;flex:none;max-width:100%;max-height:100%;overflow:hidden;background:#000}
+.camera-frame{display:block;width:100%;height:100%;object-fit:fill;background:#000}
+.camera-blank{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#697687;text-align:center;padding:8px;background:radial-gradient(ellipse at center,#0b1119 0,#020407 70%)}
+.camera-off-icon{font-size:20px;opacity:.55}
+.camera-blank strong{font-size:10px;color:#b6c0ce}
+.camera-blank small{font-size:9px;line-height:1.5}
+.camera-action-label{position:absolute;z-index:3;top:6px;left:6px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:3px 6px;background:rgba(5,14,9,.88);border:1px solid #32de89;color:#6dffad;font-size:9px;font-weight:800}
+.camera-pointer{position:absolute;z-index:2;width:22px;height:22px;border:2px solid #f9e45b;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 3px rgba(249,228,91,.2),0 0 14px rgba(249,228,91,.9)}
+.camera-pointer.click{border-color:#fff;background:rgba(255,74,74,.25);box-shadow:0 0 0 5px rgba(255,74,74,.28),0 0 18px #ff5454;animation:camera-pulse .8s ease-out infinite alternate}
+@keyframes camera-pulse{from{scale:1}to{scale:1.25}}
+.camera-footer{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;color:#8794a4;font-size:9px;background:#080d13}
+.camera-progress{height:2px;background:#17212a}
+.camera-progress span{display:block;height:100%;background:#20c875}
+.camera-controls{display:flex;gap:5px;flex-wrap:wrap;padding:7px 8px;background:#0b1118}
+.camera-controls button{border:1px solid #354354;border-radius:5px;padding:5px 8px;background:#192433;color:#dce6f2;font-size:9px;cursor:pointer}
+.camera-controls button.start{border-color:#208454;background:#0d3824;color:#78f0ad}
+.camera-controls button.stop{border-color:#74434a;background:#32191d;color:#ffb0b0}
+.camera-events{border-top:1px solid #1e2934;padding:5px 8px;color:#aeb9c7;font-size:9px}
+.camera-events summary{cursor:pointer;color:#9caabc}
+.camera-event-list{display:grid;gap:5px;padding-top:6px}
+.camera-event{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;align-items:start}
+.camera-event time{color:#66768a;font-variant-numeric:tabular-nums}
+.camera-event b{color:#65d99a}
+.camera-event span{overflow-wrap:anywhere}
+@media(max-width:359px){.task-wall{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:700px){.task-wall{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1100px){.task-wall{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:1600px){.task-wall{grid-template-columns:repeat(5,minmax(0,1fr))}}

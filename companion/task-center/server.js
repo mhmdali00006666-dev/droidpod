@@ -15,7 +15,7 @@ const WORKER_TTL_MS = 60_000;
 const FRAME_LIMIT = 900 * 1024;
 const JSON_LIMIT = 2 * 1024 * 1024;
 const KINDS = new Set(['background', 'browser', 'phone']);
-const EVENT_TYPES = new Set(['log', 'message', 'progress', 'screen', 'url']);
+const EVENT_TYPES = new Set(['log', 'message', 'progress', 'screen', 'url', 'action']);
 const TASK_STATUSES = new Set(['idle', 'queued', 'running', 'paused', 'stopped', 'completed', 'failed']);
 
 function json(res, status, value) {
@@ -74,7 +74,8 @@ function publicTask(task) {
     screenLeasePendingRelease: Boolean(task.screenLeaseWorkerId && task.screenLeasePendingRelease),
     screenLeaseWorkerName: task.screenLeaseWorkerName || null,
     events: task.events.slice(-MAX_EVENTS), lastFrameAt: task.lastFrameAt, sessionUrl: task.sessionUrl,
-    hasFrame: Boolean(task.lastFrame)
+    hasFrame: Boolean(task.lastFrame), frameWidth: task.frameWidth || null, frameHeight: task.frameHeight || null,
+    lastAction: task.lastAction || null
   };
 }
 
@@ -148,7 +149,9 @@ function createManager(options = {}) {
               role: ['assistant', 'user', 'system', 'tool'].includes(e.role) ? e.role : 'system',
               content: cleanText(e.content, 4000), url: safeHttpUrl(e.url || '') || undefined
             })) : [],
-            lastFrame: null, lastFrameAt: null, sessionUrl: safeHttpUrl(raw.sessionUrl || '')
+            lastFrame: null, lastFrameAt: null, sessionUrl: safeHttpUrl(raw.sessionUrl || ''),
+            frameWidth: Number.isInteger(raw.frameWidth) ? raw.frameWidth : null, frameHeight: Number.isInteger(raw.frameHeight) ? raw.frameHeight : null,
+            lastAction: raw.lastAction && typeof raw.lastAction === 'object' && ['click','tap','double_click','scroll','type','key','drag','other'].includes(raw.lastAction.action) ? { at: raw.lastAction.at || now, action: raw.lastAction.action, x: Number.isFinite(raw.lastAction.x) ? raw.lastAction.x : null, y: Number.isFinite(raw.lastAction.y) ? raw.lastAction.y : null, width: Number.isFinite(raw.lastAction.width) ? raw.lastAction.width : null, height: Number.isFinite(raw.lastAction.height) ? raw.lastAction.height : null, target: cleanText(raw.lastAction.target, 160) } : null
           };
           if (recovered.screenLeaseWorkerId && recovered.kind === 'phone') {
             recovered.status = 'paused';
@@ -257,15 +260,15 @@ function createManager(options = {}) {
       try { pathname = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: 'invalid_path' }); }
 
       if (req.method === 'GET' && pathname === '/api/health') {
-        return json(res, 200, { ok: true, name: 'DroidPod Task Center', version: '0.2.1', localOnly: ['127.0.0.1', '::1'].includes(host) });
+        return json(res, 200, { ok: true, name: 'DroidPod Task Center', version: '0.3.0', localOnly: ['127.0.0.1', '::1'].includes(host) });
       }
       // Read-only companion viewer; the manager binds to loopback only.
       if (req.method === 'GET' && pathname === '/api/viewer-state') {
         const snapshot = state();
         return json(res, 200, { maxTasks: snapshot.maxTasks, counts: snapshot.counts,
-          workers: snapshot.workers.map(w => ({ name: w.name, busy: w.busy, online: w.online, capabilities: w.capabilities })),
+          workers: snapshot.workers.map(w => ({ id: w.id, name: w.name, busy: w.busy, online: w.online, capabilities: w.capabilities })),
           screenLease: { held: snapshot.screenLease.held, pendingRelease: snapshot.screenLease.pendingRelease, workerName: snapshot.screenLease.workerName },
-          tasks: snapshot.tasks.map(t => ({ id: t.id, slot: t.slot, name: t.name, kind: t.kind, description: t.description, status: t.status, summary: t.summary, progress: t.progress, startedAt: t.startedAt, finishedAt: t.finishedAt, screenLeaseHeld: t.screenLeaseHeld, screenLeasePendingRelease: t.screenLeasePendingRelease, screenLeaseWorkerName: t.screenLeaseWorkerName, events: (t.events || []).slice(-8), lastFrameAt: t.lastFrameAt, sessionUrl: t.sessionUrl, hasFrame: t.hasFrame })) });
+          tasks: snapshot.tasks.map(t => ({ id: t.id, slot: t.slot, name: t.name, kind: t.kind, description: t.description, status: t.status, summary: t.summary, progress: t.progress, startedAt: t.startedAt, finishedAt: t.finishedAt, screenLeaseHeld: t.screenLeaseHeld, screenLeasePendingRelease: t.screenLeasePendingRelease, screenLeaseWorkerName: t.screenLeaseWorkerName, events: (t.events || []).slice(-8), lastFrameAt: t.lastFrameAt, sessionUrl: t.sessionUrl, hasFrame: t.hasFrame, frameWidth: t.frameWidth, frameHeight: t.frameHeight, lastAction: t.lastAction })) });
       }
       const viewerFrameRoute = pathname.match(/^\/api\/viewer\/tasks\/([A-Za-z0-9_-]+)\/frame$/);
       if (req.method === 'GET' && viewerFrameRoute) {
@@ -306,7 +309,7 @@ function createManager(options = {}) {
           description: cleanText(body.description, 1000), status: 'idle',
           createdAt: now, queuedAt: null, startedAt: null, finishedAt: null,
           workerId: null, screenLeaseWorkerId: null, screenLeaseWorkerName: null, screenLeasePendingRelease: false, summary: '', progress: 0, events: [],
-          lastFrame: null, lastFrameAt: null, sessionUrl: null
+          lastFrame: null, lastFrameAt: null, sessionUrl: null, frameWidth: null, frameHeight: null, lastAction: null
         };
         tasks.push(task); await persist();
         return json(res, 201, { task: publicTask(task) });
@@ -445,7 +448,18 @@ function createManager(options = {}) {
           if (body.type === 'screen') {
             if (!validFrame(body.image)) return json(res, 400, { error: 'invalid_or_oversized_frame' });
             task.lastFrame = body.image; task.lastFrameAt = now;
+            if (Number.isInteger(body.width) && body.width > 0 && body.width <= 20000 && Number.isInteger(body.height) && body.height > 0 && body.height <= 20000) { task.frameWidth = body.width; task.frameHeight = body.height; }
             task.events.push({ at: now, type: 'log', role: 'tool', content: 'وصلت صورة شاشة حقيقية من العامل.' });
+          } else if (body.type === 'action') {
+            const actions = ['click', 'tap', 'double_click', 'scroll', 'type', 'key', 'drag', 'other'];
+            if (!actions.includes(body.action)) return json(res, 400, { error: 'invalid_action_kind' });
+            const hasPoint = body.x !== undefined || body.y !== undefined;
+            const x = Number(body.x), y = Number(body.y), width = Number(body.width), height = Number(body.height);
+            if (hasPoint && (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 20000 || height > 20000 || x < 0 || y < 0 || x >= width || y >= height)) return json(res, 400, { error: 'invalid_action_coordinates' });
+            const target = cleanText(body.target, 160);
+            task.lastAction = { at: now, action: body.action, x: hasPoint ? x : null, y: hasPoint ? y : null, width: hasPoint ? width : null, height: hasPoint ? height : null, target };
+            const names = { click: 'نقر', tap: 'لمس', double_click: 'نقر مزدوج', scroll: 'تمرير', type: 'كتابة', key: 'ضغط مفتاح', drag: 'سحب', other: 'تفاعل' };
+            task.events.push({ at: now, type: 'action', role: 'tool', content: `${names[body.action]}${target ? ` — ${target}` : ''}`, action: body.action, x: hasPoint ? x : undefined, y: hasPoint ? y : undefined });
           } else if (body.type === 'url') {
             const target = safeHttpUrl(body.url);
             if (!target) return json(res, 400, { error: 'invalid_session_url' });

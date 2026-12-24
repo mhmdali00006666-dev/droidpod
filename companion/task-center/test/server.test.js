@@ -105,6 +105,33 @@ test('worker can report transcript and a real screenshot without leaking frame d
   assert.equal(cachedFrame.status, 304);
 });
 
+test('camera wall exposes ten slots with real frame dimensions and worker click markers', async t => {
+  const { request, manager, base } = await fixture(t);
+  const worker = new TaskCenterWorker({ baseUrl: base, token: manager.getWorkerToken(), name: 'wall-worker', capabilities: ['browser'] });
+  const registered = await worker.connect();
+  const task = (await request('/api/tasks', { method: 'POST', body: { name: 'Live browser task', kind: 'browser' } })).body.task;
+  await request(`/api/tasks/${task.id}/start`, { method: 'POST', body: {} });
+  await worker.request(`/api/workers/${registered.id}/next`);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lV8AAAAASUVORK5CYII=';
+  await worker.reportScreen(task.id, png, { width: 1280, height: 720 });
+  await worker.reportAction(task.id, { action: 'click', x: 640, y: 360, width: 1280, height: 720, target: 'زر الدخول' });
+  const state = (await request('/api/state')).body;
+  const reported = state.tasks[0];
+  assert.equal(reported.hasFrame, true);
+  assert.equal(reported.frameWidth, 1280);
+  assert.equal(reported.frameHeight, 720);
+  assert.equal(reported.lastAction.action, 'click');
+  assert.equal(reported.lastAction.x, 640);
+  assert.equal(reported.lastAction.target, 'زر الدخول');
+  assert.equal(state.workers[0].online, true);
+  const viewer = await fetch(base + '/api/viewer-state');
+  const wall = await viewer.json();
+  assert.equal(wall.workers[0].id, registered.id);
+  assert.equal(wall.tasks[0].lastAction.action, 'click');
+  assert.equal(wall.tasks[0].frameWidth, 1280);
+  assert.match(await (await fetch(base + '/viewer')).text(), /جدار مراقبة المهام/);
+});
+
 test('invalid task kinds and malformed frames are rejected', async t => {
   const { request, manager } = await fixture(t);
   assert.equal((await request('/api/tasks', { method: 'POST', body: { name: 'Invalid', kind: 'shell' } })).status, 400);

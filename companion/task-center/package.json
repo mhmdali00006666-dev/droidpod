@@ -1,12 +1,12 @@
 {
   "name": "droidpod-task-center",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Local ten-slot task scheduler and real monitoring wall companion for DroidPod",
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check public/app.js && node --check lib/worker-client.js"
+    "check": "node --check server.js && node --check public/app.js && node --check public/viewer.js && node --check lib/worker-client.js"
   },
   "engines": {
     "node": ">=20"

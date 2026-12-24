@@ -43,6 +43,14 @@ class TaskCenterWorker {
     });
   }
 
+  async reportScreen(taskId, image, { width, height } = {}) {
+    return this.report(taskId, { type: 'screen', image, width, height });
+  }
+
+  async reportAction(taskId, { action, x, y, width, height, target = '' } = {}) {
+    return this.report(taskId, { type: 'action', action, x, y, width, height, target });
+  }
+
   async finish(taskId, status = 'completed', summary = '') {
     return this.request(`/api/workers/${encodeURIComponent(this.workerId)}/complete`, {
       method: 'POST', body: { taskId, status, summary }
@@ -98,6 +106,8 @@ class TaskCenterWorker {
         await handler(task, {
           signal: controller.signal,
           report: event => this.report(task.id, event),
+          reportScreen: (image, dimensions) => this.reportScreen(task.id, image, dimensions),
+          reportAction: action => this.reportAction(task.id, action),
           heartbeat: () => this.heartbeat()
         });
       } catch (error) {

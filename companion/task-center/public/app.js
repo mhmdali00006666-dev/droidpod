@@ -42,88 +42,59 @@ function renderWorkers(workers) {
     workersList.append(chip);
   }
 }
-function renderTask(task) {
-  const card = el('article', 'task-card');
-  const top = el('div', 'task-card-top');
-  const title = el('div', 'task-title');
-  title.append(el('h3', '', task.name), el('p', '', `${labels[task.kind]}${task.description ? ` · ${task.description}` : ''}`));
-  const status = el('span', `status ${task.status}`, labels[task.status] || task.status);
-  const slot = el('span', 'slot-tag', `#${task.slot}`);
-  const right = el('div'); right.append(status, el('div', 'slot-tag', slot.textContent));
-  top.append(title, right); card.append(top);
-
-  const view = el('div', 'task-view');
-  if (task.hasFrame) {
-    const frame = el('img', 'task-frame'); frame.alt = 'آخر صورة شاشة أرسلها العامل'; frame.loading = 'lazy'; frame.src = `/api/tasks/${encodeURIComponent(task.id)}/frame?ts=${encodeURIComponent(task.lastFrameAt || '')}`;
-    view.append(frame);
-  } else {
-    const empty = el('div', 'no-feed');
-    empty.append(el('strong', '', task.kind === 'background' ? 'سجل التنفيذ' : 'بانتظار صورة أو جلسة فعلية'), el('span', '', task.status === 'running' ? 'المهمة قيد التنفيذ، لكن العامل لم يرسل صورة بعد.' : 'لا يوجد بث حالياً. لن نعرض صورة مصطنعة.'));
-    view.append(empty);
+function renderTask(task, slot, worker) {
+  const card=el('article','camera-tile'), live=!!(task&&task.status==='running'&&worker&&worker.online&&worker.busy);
+  card.classList.add(live?'is-live':'is-dark');
+  const head=el('div','camera-head'), left=el('div','camera-head-left');
+  left.append(el('span','camera-number',`CAM ${String(slot).padStart(2,'0')}`),el('strong','camera-name',task?task.name:'لا توجد مهمة'));
+  const label=!task?'متوقف':live?'مباشر':task.status==='running'?'انقطع العامل':(labels[task.status]||task.status);
+  head.append(left,el('span',`camera-state ${live?'live':'off'}`,label)); card.append(head);
+  const view=el('div','camera-view');
+  if(live&&task.hasFrame){
+    const w=task.frameWidth||task.lastAction?.width||16,h=task.frameHeight||task.lastAction?.height||9,r=w/h,vr=16/9;
+    const stage=el('div','camera-frame-stage');
+    stage.style.width=`${r>vr?100:r/vr*100}%`; stage.style.height=`${r>vr?vr/r*100:100}%`;
+    const img=el('img','camera-frame'); img.alt=`الشاشة الفعلية للمهمة ${task.name}`;
+    img.src=`/api/tasks/${encodeURIComponent(task.id)}/frame?ts=${encodeURIComponent(task.lastFrameAt||'')}`; stage.append(img);
+    const act=task.lastAction, fresh=act&&Date.now()-Date.parse(act.at)<9000;
+    if(fresh&&Number.isFinite(act.x)&&Number.isFinite(act.y)&&act.width>0&&act.height>0){
+      const ptr=el('span',`camera-pointer ${['click','tap','double_click'].includes(act.action)?'click':''}`);
+      ptr.style.left=`${Math.max(0,Math.min(100,act.x/act.width*100))}%`; ptr.style.top=`${Math.max(0,Math.min(100,act.y/act.height*100))}%`; ptr.title=`${act.action} · ${act.target||''}`; stage.append(ptr);
+    }
+    if(fresh){const names={click:'نقر',tap:'لمس',double_click:'نقر مزدوج',scroll:'تمرير',type:'كتابة',key:'مفتاح',drag:'سحب',other:'تفاعل'};view.append(el('span','camera-action-label',`${names[act.action]||'تفاعل'}${act.target?' · '+act.target:''}`));}
+    view.append(stage);
+  }else{
+    const blank=el('div','camera-blank'); blank.append(el('span','camera-off-icon','▣'));
+    blank.append(el('strong','',live?'العامل نشط — بانتظار أول صورة':'لا يوجد بث'));
+    blank.append(el('small','',!task?'هذه الخانة متاحة لمهمة جديدة':live?'ستظهر الشاشة عند إرسال العامل لقطة فعلية':label)); view.append(blank);
   }
   card.append(view);
-  const meta = el('div', 'task-feed-meta');
-  if (task.sessionUrl) {
-    const link = el('a', 'session-link', 'فتح جلسة المتصفح الفعلية ↗'); link.href = task.sessionUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; meta.append(link);
-  } else meta.textContent = task.lastFrameAt ? `آخر صورة: ${new Date(task.lastFrameAt).toLocaleTimeString('ar-IQ')}` : 'لا توجد جلسة متصفح مرتبطة.';
-  card.append(meta);
-  if (task.screenLeaseHeld) {
-    const warning = el('div', 'lease-warning', task.screenLeasePendingRelease
-      ? `حجز الشاشة ما زال قائماً (${task.screenLeaseWorkerName || 'العامل'}). أوقف DroidPod من الهاتف أولاً، ثم أكّد التحرير هنا.`
-      : `شاشة الهاتف محجوزة بواسطة ${task.screenLeaseWorkerName || 'عامل متصل'}.`);
-    card.append(warning);
+  const foot=el('div','camera-footer'); foot.append(el('span','',live?`العامل: ${worker.name}`:task?`المهمة: ${labels[task.kind]||task.kind}`:'الخانة فارغة'));
+  foot.append(el('span','',live&&task.lastFrameAt?`آخر تحديث ${new Date(task.lastFrameAt).toLocaleTimeString('ar-IQ')}`:task?`${task.progress||0}%`:'—')); card.append(foot);
+  if(task){
+    const track=el('div','camera-progress'),fill=el('span','');fill.style.width=`${Math.max(0,Math.min(100,task.progress||0))}%`;track.append(fill);card.append(track);
+    const controls=el('div','camera-controls');
+    const action=(txt,verb,css)=>{const btn=el('button',css||'',txt);btn.type='button';btn.addEventListener('click',async()=>{try{await api(`/api/tasks/${encodeURIComponent(task.id)}/${verb}`,{method:'POST',body:'{}'});await refresh();showToast('تم تحديث حالة المهمة.');}catch(e){showToast(`تعذر تنفيذ الإجراء: ${e.message}`);}});controls.append(btn);};
+    if(['idle','paused'].includes(task.status))action(task.status==='paused'?'استئناف':'تشغيل',task.status==='paused'?'resume':'start','start');
+    if(['queued','running'].includes(task.status))action('إيقاف مؤقت','pause');
+    if(['queued','running','paused'].includes(task.status))action('إيقاف نهائي','stop','stop');
+    if(task.screenLeaseHeld&&['paused','stopped'].includes(task.status)){const btn=el('button','stop','تحرير حجز الشاشة');btn.type='button';btn.addEventListener('click',async()=>{if(!window.confirm('أوقف DroidPod على الهاتف أولاً. هل أوقفت التحكم فعلاً؟'))return;try{await api(`/api/tasks/${encodeURIComponent(task.id)}/release-screen`,{method:'POST',body:JSON.stringify({confirmDroidPodPaused:true})});await refresh();}catch(e){showToast(e.message);}});controls.append(btn);}
+    if(['idle','paused','stopped','completed','failed'].includes(task.status)&&!task.screenLeaseHeld){const btn=el('button','stop','حذف');btn.type='button';btn.addEventListener('click',async()=>{try{await api(`/api/tasks/${encodeURIComponent(task.id)}`,{method:'DELETE'});await refresh();}catch(e){showToast(e.message);}});controls.append(btn);}
+    if(controls.childElementCount)card.append(controls);
+    const details=el('details','camera-events');details.append(el('summary','',`سجل النشاط (${(task.events||[]).length})`));const list=el('div','camera-event-list');
+    for(const ev of (task.events||[]).slice(-8).reverse()){const item=el('div','camera-event');item.append(el('time','',ev.at?new Date(ev.at).toLocaleTimeString('ar-IQ'):''),el('b','',ev.type==='action'?'تحكم':ev.type==='message'?'رسالة':ev.type==='progress'?'تقدم':'حدث'),el('span','',ev.content||''));list.append(item);}
+    if(!list.childElementCount)list.append(el('p','','لا توجد أحداث بعد.'));details.append(list);card.append(details);
   }
-
-  if (task.kind !== 'phone' || task.status === 'running') {
-    const track = el('div', 'progress-track'); const fill = el('div', 'progress-fill'); fill.style.width = `${Math.max(0, Math.min(100, task.progress || 0))}%`; track.append(fill);
-    const progress = el('div', 'progress-row'); progress.append(el('span', '', task.summary || 'التقدم المُبلّغ من العامل'), el('span', '', `${task.progress || 0}%`));
-    card.append(progress, track);
-  }
-
-  const events = el('div', 'events');
-  for (const event of (task.events || []).slice(-24)) {
-    const item = el('div', `event ${event.role || 'tool'}`);
-    const date = el('time', '', event.at ? new Date(event.at).toLocaleTimeString('ar-IQ') : '');
-    item.append(date, el('div', 'event-content', event.content || ''));
-    if (event.url) {
-      const a = el('a', 'session-link', 'فتح الرابط'); a.href = event.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; item.append(a);
-    }
-    events.append(item);
-  }
-  if (!events.childElementCount) events.append(el('div', 'event system', 'لا توجد أحداث بعد.'));
-  card.append(events);
-
-  const actions = el('div', 'task-actions');
-  const addAction = (label, action, css, disabled = false) => { const b = el('button', css || '', label); b.type = 'button'; b.disabled = disabled; b.addEventListener('click', async () => { try { await api(`/api/tasks/${encodeURIComponent(task.id)}/${action}`, { method: 'POST', body: '{}' }); await refresh(); showToast('تم تحديث حالة المهمة.'); } catch (e) { showToast(`تعذر تنفيذ الإجراء: ${e.message}`); } }); actions.append(b); };
-  if (['idle', 'paused'].includes(task.status)) addAction(task.status === 'paused' ? 'استئناف' : 'تشغيل', task.status === 'paused' ? 'resume' : 'start', 'start');
-  if (['queued', 'running'].includes(task.status)) addAction('إيقاف مؤقت', 'pause');
-  if (['queued', 'running', 'paused'].includes(task.status)) addAction('إيقاف نهائي', 'stop', 'stop');
-  if (task.screenLeaseHeld && ['paused', 'stopped'].includes(task.status)) {
-    const release = el('button', 'stop', 'تحرير الشاشة بعد إيقاف DroidPod'); release.type = 'button';
-    release.addEventListener('click', async () => {
-      const confirmed = window.confirm('قبل التحرير: افتح DroidPod على الهاتف واضغط Pause لإيقاف التحكم عن بُعد. هل أوقفت DroidPod فعلاً؟');
-      if (!confirmed) return;
-      try { await api(`/api/tasks/${encodeURIComponent(task.id)}/release-screen`, { method: 'POST', body: JSON.stringify({ confirmDroidPodPaused: true }) }); await refresh(); showToast('حُرر حجز الشاشة بعد تأكيدك.'); }
-      catch (e) { showToast(`تعذر تحرير الشاشة: ${e.message}`); }
-    }); actions.append(release);
-  }
-  if (['idle', 'paused', 'stopped', 'completed', 'failed'].includes(task.status) && !task.screenLeaseHeld) {
-    const remove = el('button', 'stop', 'حذف الخانة'); remove.type = 'button'; remove.addEventListener('click', async () => { try { await api(`/api/tasks/${encodeURIComponent(task.id)}`, { method: 'DELETE' }); await refresh(); showToast('حُذفت المهمة.'); } catch (e) { showToast(`تعذر الحذف: ${e.message}`); } }); actions.append(remove);
-  }
-  card.append(actions);
   return card;
 }
-function renderWall(tasks) {
-  wall.replaceChildren();
-  if (!tasks.length) {
-    const empty = el('div', 'empty-wall'); empty.append(el('div', 'empty-icon', '▦'), el('h3', '', 'لا توجد مهام بعد'), el('p', '', 'أضف مهمة من الجانب لتظهر نافذتها هنا.')); wall.append(empty); return;
-  }
-  tasks.forEach(task => wall.append(renderTask(task)));
+function renderWall(tasks,workers){
+  wall.replaceChildren();const slots=new Map(tasks.map(t=>[t.slot,t])),agents=new Map(workers.map(w=>[w.id,w]));
+  for(let n=1;n<=10;n++){const task=slots.get(n)||null,worker=task&&task.workerId?agents.get(task.workerId):null;wall.append(renderTask(task,n,worker));}
 }
 async function refresh() {
   try {
     const state = await api('/api/state'); latestState = state;
-    renderSummary(state); renderWorkers(state.workers); renderWall(state.tasks);
+    renderSummary(state); renderWorkers(state.workers); renderWall(state.tasks,state.workers);
   } catch (error) { showToast(`انقطع الاتصال بالمدير: ${error.message}`); }
 }
 form.addEventListener('submit', async event => {
@@ -143,4 +114,4 @@ loginForm.addEventListener('submit', async event => {
   } catch (error) { loginError.textContent = error.message === 'invalid_dashboard_key' ? 'المفتاح غير صحيح. اعرض المفتاح من Termux وحاول مجدداً.' : 'تعذر فتح اللوحة. تحقق من اتصال الخدمة.'; }
 });
 loginGate.hidden = false;
-setInterval(() => { if (authenticated) refresh(); }, 2500);
+setInterval(() => { if (authenticated) refresh(); }, 1000);

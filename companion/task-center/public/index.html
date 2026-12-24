@@ -25,7 +25,7 @@
     <div>
       <p class="eyebrow">DROIDPOD · مركز التشغيل المحلي</p>
       <h1>مدير المهام وجدار المراقبة</h1>
-      <p class="subhead">إدارة حتى 10 مهام ومشاهدة ما يرسله كل عامل فعلياً.</p>
+      <p class="subhead">عشر شاشات مثل جدار الكاميرات: سوداء عند التوقف وخضراء عند اتصال العامل وتنفيذه، مع لقطات الشاشة ومؤشرات النقر الفعلية.</p>
     </div>
     <div class="status-cluster">
       <span class="local-pill"><i></i> يعمل محلياً على هذا الجهاز</span>
@@ -56,7 +56,7 @@
           <label for="taskDescription">التفاصيل (اختياري)</label>
           <textarea id="taskDescription" rows="4" maxlength="1000" placeholder="ما المطلوب من العامل؟"></textarea>
           <button id="createButton" class="primary" type="submit">إضافة إلى الخانات</button>
-          <p class="hint">إضافة المهمة لا تشغّل عاملاً تلقائياً. يلزم ربط عامل متوافق حتى يبدأ التنفيذ.</p>
+          <p class="hint">يلزم عامل متصل يرسل لقطات الشاشة وأحداث النقر حتى يظهر البث والمؤشر الحقيقيان.</p>
         </form>
         <div class="rule-card">
           <h3>قواعد توزيع الموارد</h3>
@@ -68,8 +68,8 @@
 
       <section class="monitor-section">
         <div class="section-heading monitor-heading">
-          <div><p class="eyebrow">لوحة المراقبة الحية</p><h2>نوافذ المهام</h2></div>
-          <div class="legend"><span><i class="dot live"></i> عامل يرسل بيانات</span><span><i class="dot waiting"></i> لا يوجد بث</span></div>
+          <div><p class="eyebrow">لوحة المراقبة الحية</p><h2>جدار الكاميرات — 10 شاشات</h2></div>
+          <div class="legend"><span><i class="dot live"></i> عامل نشط</span><span><i class="dot waiting"></i> متوقف / بلا عامل</span></div>
         </div>
         <div id="taskWall" class="task-wall" aria-live="polite">
           <div class="empty-wall"><div class="empty-icon">▦</div><h3>لا توجد مهام بعد</h3><p>أضف مهمة من الجانب لتظهر نافذتها هنا.</p></div>

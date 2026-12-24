@@ -1,32 +1,38 @@
 'use strict';
-const $ = id => document.getElementById(id);
-const labels = {idle:'جاهزة',queued:'بالانتظار',running:'تعمل الآن',paused:'متوقفة مؤقتاً',stopped:'متوقفة',completed:'مكتملة',failed:'فشلت'};
-const kindLabels = {background:'خلفية',browser:'متصفح',phone:'هاتف'};
-function node(tag, cls, value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
-function renderTask(task){
-  const card=node('article','task');const head=node('div','task-head');
-  head.append(node('span','slot','الخانة '+task.slot));head.append(node('span','task-name',task.name||'مهمة بلا اسم'));
-  head.append(node('span','status '+task.status,labels[task.status]||task.status));card.append(head);
-  card.append(node('div','desc',(kindLabels[task.kind]||task.kind)+' · '+(task.description||'لا يوجد وصف')));
-  if(task.hasFrame){const img=node('img','frame');img.alt='آخر لقطة فعلية من شاشة المهمة';img.loading='lazy';img.src='/api/viewer/tasks/'+encodeURIComponent(task.id)+'/frame?ts='+encodeURIComponent(task.lastFrameAt||'');card.append(img);}
-  else card.append(node('div','empty-frame','لا توجد صورة شاشة فعلية بعد'));
-  const meta=node('div','meta');meta.append(node('span','',task.progress+'%'));
-  meta.append(node('span','',task.lastFrameAt?'آخر لقطة: '+new Date(task.lastFrameAt).toLocaleTimeString('ar-IQ'):'لم تصل لقطة'));card.append(meta);
-  const bar=node('div','bar');const fill=node('i','');fill.style.width=Math.max(0,Math.min(100,Number(task.progress)||0))+'%';bar.append(fill);card.append(bar);
-  const last=(task.events||[]).slice(-1)[0];if(last)card.append(node('div','event',last.content||last.type||''));
-  return card;
+const $=id=>document.getElementById(id);
+const labels={idle:'جاهزة',queued:'بالانتظار',running:'تعمل الآن',paused:'متوقفة مؤقتاً',stopped:'متوقفة',completed:'مكتملة',failed:'فشلت'};
+function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+function camera(task,slot,worker){
+ const card=node('article','camera '+(task&&task.status==='running'&&worker&&worker.online&&worker.busy?'active':'off'));
+ const live=card.classList.contains('active'),head=node('div','camera-head'),name=node('div','camera-title');
+ name.append(node('b','camera-slot',`CAM ${String(slot).padStart(2,'0')}`),node('strong','',task?task.name:'لا توجد مهمة'));
+ const state=!task?'متوقف':live?'مباشر':task.status==='running'?'انقطع العامل':(labels[task.status]||task.status);
+ head.append(name,node('span','camera-state',state));card.append(head);
+ const view=node('div','camera-view');
+ if(live&&task.hasFrame){
+  const w=task.frameWidth||task.lastAction?.width||16,h=task.frameHeight||task.lastAction?.height||9,r=w/h,vr=16/9,stage=node('div','camera-stage');
+  stage.style.width=(r>vr?100:r/vr*100)+'%';stage.style.height=(r>vr?vr/r*100:100)+'%';
+  const img=node('img','');img.alt='لقطة الشاشة الحقيقية';img.src='/api/viewer/tasks/'+encodeURIComponent(task.id)+'/frame?ts='+encodeURIComponent(task.lastFrameAt||'');stage.append(img);
+  const a=task.lastAction,fresh=a&&Date.now()-Date.parse(a.at)<9000;
+  if(fresh&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&a.width>0&&a.height>0){const point=node('i','pointer '+(['click','tap','double_click'].includes(a.action)?'click':''));point.style.left=Math.max(0,Math.min(100,a.x/a.width*100))+'%';point.style.top=Math.max(0,Math.min(100,a.y/a.height*100))+'%';stage.append(point);}
+  if(fresh){const act={click:'نقر',tap:'لمس',double_click:'نقر مزدوج',scroll:'تمرير',type:'كتابة',key:'مفتاح',drag:'سحب',other:'تفاعل'};view.append(node('span','action-tag',(act[a.action]||'تفاعل')+(a.target?' · '+a.target:'')));}
+  view.append(stage);
+ }else{
+  const blank=node('div','camera-blank');blank.append(node('b','',live?'العامل متصل — بانتظار أول صورة':'لا يوجد بث'),node('small','',!task?'الخانة متاحة':live?'بانتظار لقطة الشاشة الفعلية':state));view.append(blank);
+ }
+ card.append(view);
+ const meta=node('div','camera-meta');meta.append(node('span','',live?'العامل: '+worker.name:task?task.kind:'خانة فارغة'),node('span','',live&&task.lastFrameAt?new Date(task.lastFrameAt).toLocaleTimeString('ar-IQ'):task?((task.progress||0)+'%'):'—'));card.append(meta);
+ const bar=node('div','camera-bar');const fill=node('i','');fill.style.width=Math.max(0,Math.min(100,Number(task&&task.progress)||0))+'%';bar.append(fill);card.append(bar);
+ return card;
 }
 function render(state){
-  const tasks=Array.isArray(state.tasks)?state.tasks:[];const max=Number(state.maxTasks)||10;const counts=state.counts||{};
-  $('running').textContent=counts.running||0;$('queued').textContent=counts.queued||0;
-  $('workers').textContent=(state.workers||[]).filter(w=>w.online).length;$('slots').textContent=tasks.length+'/'+max;
-  $('lease').textContent=state.screenLease?.held?'شاشة الهاتف محجوزة'+(state.screenLease.workerName?' بواسطة '+state.screenLease.workerName:''):'شاشة الهاتف متاحة';
-  const root=$('cards');root.replaceChildren();const bySlot=new Map(tasks.map(t=>[t.slot,t]));
-  for(let i=1;i<=max;i++){const t=bySlot.get(i);if(t)root.append(renderTask(t));else{const p=node('article','task placeholder');p.append(node('span','slot','الخانة '+i));p.append(node('span','desc','لا توجد مهمة في هذه الخانة'));root.append(p);}}
-  $('live').textContent='متصل';$('live').classList.remove('bad');$('updated').textContent='تحديث '+new Date().toLocaleTimeString('ar-IQ');
+ const tasks=Array.isArray(state.tasks)?state.tasks:[],workers=Array.isArray(state.workers)?state.workers:[],counts=state.counts||{};
+ $('running').textContent=counts.running||0;$('queued').textContent=counts.queued||0;$('workers').textContent=workers.filter(w=>w.online).length;$('slots').textContent=tasks.length+'/'+(Number(state.maxTasks)||10);
+ $('lease').textContent=state.screenLease?.held?'شاشة الهاتف محجوزة'+(state.screenLease.workerName?' بواسطة '+state.screenLease.workerName:''):'شاشة الهاتف متاحة';
+ const bySlot=new Map(tasks.map(t=>[t.slot,t])),byWorker=new Map(workers.map(w=>[w.id,w])),root=$('cards');root.replaceChildren();
+ for(let i=1;i<=10;i++){const task=bySlot.get(i)||null,worker=task&&task.workerId?byWorker.get(task.workerId):null;root.append(camera(task,i,worker));}
+ $('live').textContent='متصل';$('live').classList.remove('bad');$('updated').textContent='آخر تحديث '+new Date().toLocaleTimeString('ar-IQ');
 }
-async function refresh(){try{const r=await fetch('/api/viewer-state',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);render(await r.json());}
-catch(e){$('live').textContent='غير متصل';$('live').classList.add('bad');$('cards').replaceChildren(node('div','error','تعذر الاتصال بمركز المهام المحلي.'));}}
-refresh();setInterval(refresh,2000);
-
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/viewer-sw.js').catch(()=>{});
+async function refresh(){try{const r=await fetch('/api/viewer-state',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);render(await r.json());}catch(e){$('live').textContent='غير متصل';$('live').classList.add('bad');}}
+refresh();setInterval(refresh,1000);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/viewer-sw.js').catch(()=>{});
