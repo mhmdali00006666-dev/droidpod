@@ -144,8 +144,12 @@ import re
 import sys
 source, target, package = sys.argv[1:]
 text = Path(source).read_text()
-text, count = re.subn(r'(<manifest\\b[^>]*\\bpackage="")[^"]+(")',
-                      lambda m: m.group(1) + package + m.group(2), text, count=1)
+old = 'package="me.hyunseob.droidpod.parallel"'
+new = 'package="' + package + '"'
+if old not in text:
+    raise SystemExit("Expected parallel package attribute was not found.")
+text = text.replace(old, new, 1)
+count = 1
 if count != 1:
     raise SystemExit("Could not set application package in manifest.")
 Path(target).write_text(text)
