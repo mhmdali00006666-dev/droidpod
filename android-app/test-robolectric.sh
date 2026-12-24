@@ -71,7 +71,7 @@ pick_version() {
 
 BT_VERSION="$(pick_version "$SDK/build-tools" 36 34)"
 [ -n "$BT_VERSION" ] || die "No build-tools 34 or newer in $SDK/build-tools."
-AAPT2="$SDK/build-tools/$BT_VERSION/aapt2"
+AAPT2="$(command -v aapt2 || echo "$SDK/build-tools/$BT_VERSION/aapt2")"
 [ -x "$AAPT2" ] || die "$AAPT2 is missing."
 PLATFORM="$(pick_version "$SDK/platforms" 36 34 android-)"
 [ -n "$PLATFORM" ] || die "No platform android-34 or newer in $SDK/platforms."
