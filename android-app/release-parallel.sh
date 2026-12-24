@@ -28,7 +28,7 @@ PYVERSION
 BRANCH="$(git -C "$ROOT" branch --show-current)"
 [ "$BRANCH" = "feat/parallel-v0.14.0-integration" ] || { echo "Wrong branch: $BRANCH" >&2; exit 1; }
 [ -s "$ROOT/tsfunnel/libtsfunnel.so" ] || { echo "ARM64 libtsfunnel.so is missing." >&2; exit 1; }
-"$DIR/build.sh"
+bash "$DIR/build.sh"
 ASSET="$DIR/build/droidpod-v${VERSION}.apk"
 cp "$DIR/build/droidpod.apk" "$ASSET"
 (cd "$DIR/build" && sha256sum "droidpod-v${VERSION}.apk" > SHA256SUMS.txt)
