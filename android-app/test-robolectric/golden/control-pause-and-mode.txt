@@ -56,7 +56,7 @@
 > set to "tailnet" (now tailnet)
 > set to "funnel" (now tailnet)
   pref network_mode: tailnet -> funnel
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
 > set to "funnel" (now funnel)
 == the switches that are only preferences
 > guard off, on; indicator off, on

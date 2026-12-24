@@ -1,12 +1,12 @@
 > open the app
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
 == first launch, nothing allowed
 ScrollView
   LinearLayout pad=20,16,20,32
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
@@ -71,7 +71,7 @@ ScrollView
 > tap "Open Accessibility Settings"
   opens: android.settings.ACCESSIBILITY_SETTINGS
 > tap "Open App Info"
-  opens: android.settings.APPLICATION_DETAILS_SETTINGS package:me.hyunseob.droidpod
+  opens: android.settings.APPLICATION_DETAILS_SETTINGS package:me.hyunseob.droidpod.parallel
 > tap "Battery optimization"
 == the user opens step 4 early (changes)
           Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
@@ -195,7 +195,7 @@ ScrollView
 +           Text "Prevents Android from freezing the server while the device sits idle." color=#FF9AA4B0 size=13 top=8
 +           Button "Allow Background Use" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
 > tap "Allow Background Use"
-  opens: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:me.hyunseob.droidpod
+  opens: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:me.hyunseob.droidpod.parallel
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == battery unrestricted: only Tailscale is left (changes)
             Text "Finish setup" color=#FFF1F3F5 size=18
@@ -332,7 +332,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
           Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
@@ -441,7 +441,7 @@ ScrollView
         Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
 > tap "Tailnet Only"
   pref network_mode: null -> tailnet
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
   toast: "Tailnet Only. Restarting; public access is off."
 == Tailnet Only chosen (changes)
             LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
@@ -464,7 +464,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
@@ -509,7 +509,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable

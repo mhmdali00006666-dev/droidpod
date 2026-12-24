@@ -110,7 +110,7 @@ final class GuardAppList {
                 PhoneAccessibilityService.SYSTEM_UI,
                 launcher != null && launcher.activityInfo != null ? launcher.activityInfo.packageName : null,
                 keyboard != null ? keyboard.getPackageName() : null,
-                BridgeService.PACKAGE}) {
+                ctx.getPackageName()}) {
             if (pkg != null) out.put(pkg, name(pm, pkg));
         }
         return out;

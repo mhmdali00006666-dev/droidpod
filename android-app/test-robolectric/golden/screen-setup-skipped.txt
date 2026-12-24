@@ -3,14 +3,14 @@
   state funnelReady: false -> true
   state mcpUrl: "" -> "https://droidpod.tail1234.ts.net/mcp"
   state lastStatus: "Starting…" -> "Serving MCP over Tailscale Funnel."
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
 == Setup stays visible until all 5 are ready, with an opt-in continue link
 ScrollView
   LinearLayout pad=20,16,20,32
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
@@ -50,7 +50,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
@@ -143,7 +143,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
           Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
@@ -268,9 +268,9 @@ ScrollView
 > tap "Open Settings" (2 of 2)
   opens: android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
 > tap "Allow" (2 of 2)
-  opens: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:me.hyunseob.droidpod
+  opens: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:me.hyunseob.droidpod.parallel
 > tap "Open App Info"
-  opens: android.settings.APPLICATION_DETAILS_SETTINGS package:me.hyunseob.droidpod
+  opens: android.settings.APPLICATION_DETAILS_SETTINGS package:me.hyunseob.droidpod.parallel
 > tap "System checks"
 == the checks stay open while something is missing (changes)
 (nothing changed)

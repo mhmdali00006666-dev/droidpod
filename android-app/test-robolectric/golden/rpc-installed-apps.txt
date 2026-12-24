@@ -1,6 +1,6 @@
 == four apps on the launcher, one of them protected
 > list_apps {}
-  answers: {"count":5,"apps":[{"name":"com.example.maps.offline.Main","package":"com.example.maps.offline"},{"name":"com.google.android.apps.maps.MapsActivity","package":"com.google.android.apps.maps"},{"name":"com.whatsapp.Main","package":"com.whatsapp"},{"name":"com.x8bit.bitwarden.MainActivity","package":"com.x8bit.bitwarden"},{"name":"DroidPod","package":"me.hyunseob.droidpod"}]}
+  answers: {"count":5,"apps":[{"name":"com.example.maps.offline.Main","package":"com.example.maps.offline"},{"name":"com.google.android.apps.maps.MapsActivity","package":"com.google.android.apps.maps"},{"name":"com.whatsapp.Main","package":"com.whatsapp"},{"name":"com.x8bit.bitwarden.MainActivity","package":"com.x8bit.bitwarden"},{"name":"DroidPod Parallel","package":"me.hyunseob.droidpod.parallel"}]}
 > list_apps {"query":" MAPS "}
   answers: {"count":2,"apps":[{"name":"com.example.maps.offline.Main","package":"com.example.maps.offline"},{"name":"com.google.android.apps.maps.MapsActivity","package":"com.google.android.apps.maps"}]}
 > list_apps {"query":"nothing"}
