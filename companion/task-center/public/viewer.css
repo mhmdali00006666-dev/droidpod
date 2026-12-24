@@ -18,7 +18,7 @@ body{background:#080c10;padding:10px}
 .camera-blank{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:5px;color:#b4bdc7}
 .camera-blank b{font-size:9px}.camera-blank small{font-size:8px;color:#6e7a87}
 .action-tag{position:absolute;z-index:2;top:4px;left:4px;max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 5px;border-radius:3px;background:#082719e8;border:1px solid #38e58d;color:#86ffb7;font-size:8px}
-.pointer{position:absolute;z-index:3;width:20px;height:20px;border:2px solid #ffe75f;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 3px #ffe75f44,0 0 12px #ffe75f;pointer-events:none}
+.pointer{position:absolute;z-index:6;width:44px;height:44px;border:3px solid #fff176;border-radius:50%;transform:translate(-50%,-50%);background:#ffe75f22;box-shadow:0 0 0 8px #ffe75f55,0 0 24px #ffe75f;pointer-events:none}
 .pointer.click{border-color:#fff;background:#ff444455;box-shadow:0 0 0 5px #ff444455,0 0 16px #ff4444}
 .camera-meta{display:flex;justify-content:space-between;gap:4px;padding:5px 6px;background:#090e13;color:#8795a3;font-size:8px}
 .camera-bar{height:2px;background:#1e2932}.camera-bar i{display:block;height:100%;background:#22d47a}

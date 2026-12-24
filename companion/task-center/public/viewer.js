@@ -20,7 +20,7 @@ function camera(task,slot,worker){
   const w=task.frameWidth||task.lastAction?.width||16,h=task.frameHeight||task.lastAction?.height||9,r=w/h,vr=16/9,stage=node('div','camera-stage');
   stage.style.width=(r>vr?100:r/vr*100)+'%';stage.style.height=(r>vr?vr/r*100:100)+'%';
   const img=node('img','');img.alt='لقطة الشاشة الحقيقية';img.src='/api/viewer/tasks/'+encodeURIComponent(task.id)+'/frame?ts='+encodeURIComponent(task.lastFrameAt||'');stage.append(img);
-  const a=task.lastAction,fresh=a&&Date.now()-Date.parse(a.at)<9000;
+  const a=task.lastAction,fresh=!!a;
   if(fresh&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&a.width>0&&a.height>0){const point=node('i','pointer '+(['click','tap','double_click'].includes(a.action)?'click':''));point.style.left=Math.max(0,Math.min(100,a.x/a.width*100))+'%';point.style.top=Math.max(0,Math.min(100,a.y/a.height*100))+'%';stage.append(point);}
   if(fresh){const act={click:'نقر',tap:'لمس',double_click:'نقر مزدوج',scroll:'تمرير',type:'كتابة',key:'مفتاح',drag:'سحب',other:'تفاعل'};view.append(node('span','action-tag',(act[a.action]||'تفاعل')+(a.target?' · '+a.target:'')));}
   view.append(stage);
@@ -37,7 +37,7 @@ function render(state){
  $('running').textContent=counts.running||0;$('queued').textContent=counts.queued||0;$('workers').textContent=workers.filter(w=>w.online).length;$('slots').textContent=tasks.length+'/'+(Number(state.maxTasks)||10);
  $('lease').textContent=state.screenLease?.held?'شاشة الهاتف محجوزة'+(state.screenLease.workerName?' بواسطة '+state.screenLease.workerName:''):'شاشة الهاتف متاحة';
  const bySlot=new Map(tasks.map(t=>[t.slot,t])),byWorker=new Map(workers.map(w=>[w.id,w])),root=$('cards');root.replaceChildren();
- for(let i=1;i<=10;i++){const task=bySlot.get(i)||null,worker=task&&task.workerId?byWorker.get(task.workerId):null;root.append(camera(task,i,worker));}
+ for(let i=1;i<=10;i++){const task=bySlot.get(i)||null,worker=task?(task.workerId?byWorker.get(task.workerId):workers.find(w=>w.name===task.screenLeaseWorkerName)):null;root.append(camera(task,i,worker));}
  $('live').textContent='متصل';$('live').classList.remove('bad');$('updated').textContent='آخر تحديث '+new Date().toLocaleTimeString('ar-IQ');
 }
 async function refresh(){try{const r=await fetch('/api/viewer-state',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);render(await r.json());}catch(e){$('live').textContent='غير متصل';$('live').classList.add('bad');}}
