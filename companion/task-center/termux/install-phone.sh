@@ -20,14 +20,14 @@ if [[ -n "$LOCAL_BUNDLE" ]]; then
   [[ -f "$LOCAL_BUNDLE" ]] || { echo "Bundle file not found: $LOCAL_BUNDLE" >&2; exit 1; }
   cp "$LOCAL_BUNDLE" "$TMP/bundle.zip"
 else
-  DEFAULT_DOWNLOAD="$HOME/storage/downloads/droidpod-task-center-v0.3.0.zip"
+  DEFAULT_DOWNLOAD="$HOME/storage/downloads/droidpod-task-center-v0.3.1.zip"
   if [[ -f "$DEFAULT_DOWNLOAD" ]]; then
     cp "$DEFAULT_DOWNLOAD" "$TMP/bundle.zip"
   elif command -v gh >/dev/null; then
     gh api -H "Accept: application/vnd.github.raw" "repos/${REPOSITORY}/contents/${BUNDLE_PATH}?ref=${BRANCH}" > "$TMP/bundle.zip.b64"
     base64 -d "$TMP/bundle.zip.b64" > "$TMP/bundle.zip"
   else
-    echo "Install GitHub CLI and sign in, or place droidpod-task-center-v0.3.0.zip in Download." >&2
+    echo "Install GitHub CLI and sign in, or place droidpod-task-center-v0.3.1.zip in Download." >&2
     exit 1
   fi
 fi

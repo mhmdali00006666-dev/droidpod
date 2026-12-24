@@ -1,16 +1,18 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const labels={idle:'جاهزة',queued:'بالانتظار',running:'تعمل الآن',paused:'متوقفة مؤقتاً',stopped:'متوقفة',completed:'مكتملة',failed:'فشلت'};
+let latestState=null;
+function findWorker(task,workers){return task?(task.workerId?workers.find(w=>w.id===task.workerId):workers.find(w=>w.name===task.screenLeaseWorkerName)):null;}
 function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
 function zoomCamera(card){
  const overlay=node('div','camera-modal');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
  const panel=node('div','camera-modal-panel');const close=node('button','camera-modal-close','×');close.type='button';close.setAttribute('aria-label','إغلاق التكبير');
- const enlarged=card.cloneNode(true);enlarged.classList.add('camera-zoomed');panel.append(close,enlarged);overlay.append(panel);
+ const task=latestState?.tasks?.find(t=>t.id===card.dataset.taskId);const workers=latestState?.workers||[];const enlarged=task?camera(task,task.slot,findWorker(task,workers),false):card.cloneNode(true);enlarged.classList.add('camera-zoomed');overlay.dataset.taskId=card.dataset.taskId||'';panel.append(close,enlarged);overlay.append(panel);
  const finish=()=>{document.removeEventListener('keydown',onKey);overlay.remove();};
  const onKey=e=>{if(e.key==='Escape')finish();};close.addEventListener('click',finish);overlay.addEventListener('click',e=>{if(e.target===overlay)finish();});document.addEventListener('keydown',onKey);document.body.append(overlay);close.focus();
 }
-function camera(task,slot,worker){
- const card=node('article','camera '+(task&&task.status==='running'&&worker&&worker.online&&worker.busy?'active':'off'));card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','تكبير '+(task?task.name:'كاميرا '+slot));card.addEventListener('click',()=>zoomCamera(card));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zoomCamera(card);}});
+function camera(task,slot,worker,allowZoom=true){
+ const card=node('article','camera '+(task&&task.status==='running'&&worker&&worker.online&&worker.busy?'active':'off'));card.dataset.taskId=task?task.id:'';if(allowZoom){card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','تكبير '+(task?task.name:'كاميرا '+slot));card.addEventListener('click',()=>zoomCamera(card));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zoomCamera(card);}});}
  const live=card.classList.contains('active'),head=node('div','camera-head'),name=node('div','camera-title');
  name.append(node('b','camera-slot',`CAM ${String(slot).padStart(2,'0')}`),node('strong','',task?task.name:'لا توجد مهمة'));
  const state=!task?'متوقف':live?'مباشر':task.status==='running'?'انقطع العامل':(labels[task.status]||task.status);
@@ -33,13 +35,14 @@ function camera(task,slot,worker){
  return card;
 }
 function render(state){
- const tasks=Array.isArray(state.tasks)?state.tasks:[],workers=Array.isArray(state.workers)?state.workers:[],counts=state.counts||{};
+ latestState=state;const tasks=Array.isArray(state.tasks)?state.tasks:[],workers=Array.isArray(state.workers)?state.workers:[],counts=state.counts||{};
  $('running').textContent=counts.running||0;$('queued').textContent=counts.queued||0;$('workers').textContent=workers.filter(w=>w.online).length;$('slots').textContent=tasks.length+'/'+(Number(state.maxTasks)||10);
  $('lease').textContent=state.screenLease?.held?'شاشة الهاتف محجوزة'+(state.screenLease.workerName?' بواسطة '+state.screenLease.workerName:''):'شاشة الهاتف متاحة';
  const bySlot=new Map(tasks.map(t=>[t.slot,t])),byWorker=new Map(workers.map(w=>[w.id,w])),root=$('cards');root.replaceChildren();
- for(let i=1;i<=10;i++){const task=bySlot.get(i)||null,worker=task?(task.workerId?byWorker.get(task.workerId):workers.find(w=>w.name===task.screenLeaseWorkerName)):null;root.append(camera(task,i,worker));}
+ for(let i=1;i<=10;i++){const task=bySlot.get(i)||null,worker=findWorker(task,workers);root.append(camera(task,i,worker));}
+ const modal=document.querySelector('.camera-modal');if(modal){const task=tasks.find(t=>t.id===modal.dataset.taskId);if(task){const fresh=camera(task,task.slot,findWorker(task,workers),false);fresh.classList.add('camera-zoomed');modal.querySelector('.camera-modal-panel .camera')?.replaceWith(fresh);}}
  $('live').textContent='متصل';$('live').classList.remove('bad');$('updated').textContent='آخر تحديث '+new Date().toLocaleTimeString('ar-IQ');
 }
 async function refresh(){try{const r=await fetch('/api/viewer-state',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);render(await r.json());}catch(e){$('live').textContent='غير متصل';$('live').classList.add('bad');}}
-refresh();setInterval(refresh,1000);
+refresh();setInterval(refresh,200);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/viewer-sw.js').catch(()=>{});

@@ -127,6 +127,7 @@ test('camera wall exposes ten slots with real frame dimensions and worker click 
   const viewer = await fetch(base + '/api/viewer-state');
   const wall = await viewer.json();
   assert.equal(wall.workers[0].id, registered.id);
+  assert.equal(wall.tasks[0].workerId, registered.id);
   assert.equal(wall.tasks[0].lastAction.action, 'click');
   assert.equal(wall.tasks[0].frameWidth, 1280);
   assert.match(await (await fetch(base + '/viewer')).text(), /جدار مراقبة المهام/);

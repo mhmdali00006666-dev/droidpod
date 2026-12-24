@@ -260,7 +260,7 @@ function createManager(options = {}) {
       try { pathname = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: 'invalid_path' }); }
 
       if (req.method === 'GET' && pathname === '/api/health') {
-        return json(res, 200, { ok: true, name: 'DroidPod Task Center', version: '0.3.0', localOnly: ['127.0.0.1', '::1'].includes(host) });
+        return json(res, 200, { ok: true, name: 'DroidPod Task Center', version: '0.3.1', localOnly: ['127.0.0.1', '::1'].includes(host) });
       }
       // Read-only companion viewer; the manager binds to loopback only.
       if (req.method === 'GET' && pathname === '/api/viewer-state') {
@@ -268,7 +268,7 @@ function createManager(options = {}) {
         return json(res, 200, { maxTasks: snapshot.maxTasks, counts: snapshot.counts,
           workers: snapshot.workers.map(w => ({ id: w.id, name: w.name, busy: w.busy, online: w.online, capabilities: w.capabilities })),
           screenLease: { held: snapshot.screenLease.held, pendingRelease: snapshot.screenLease.pendingRelease, workerName: snapshot.screenLease.workerName },
-          tasks: snapshot.tasks.map(t => ({ id: t.id, slot: t.slot, name: t.name, kind: t.kind, description: t.description, status: t.status, summary: t.summary, progress: t.progress, startedAt: t.startedAt, finishedAt: t.finishedAt, screenLeaseHeld: t.screenLeaseHeld, screenLeasePendingRelease: t.screenLeasePendingRelease, screenLeaseWorkerName: t.screenLeaseWorkerName, events: (t.events || []).slice(-8), lastFrameAt: t.lastFrameAt, sessionUrl: t.sessionUrl, hasFrame: t.hasFrame, frameWidth: t.frameWidth, frameHeight: t.frameHeight, lastAction: t.lastAction })) });
+          tasks: snapshot.tasks.map(t => ({ id: t.id, slot: t.slot, name: t.name, kind: t.kind, description: t.description, status: t.status, summary: t.summary, progress: t.progress, startedAt: t.startedAt, finishedAt: t.finishedAt, screenLeaseHeld: t.screenLeaseHeld, screenLeasePendingRelease: t.screenLeasePendingRelease, screenLeaseWorkerName: t.screenLeaseWorkerName, workerId: t.workerId, events: (t.events || []).slice(-8), lastFrameAt: t.lastFrameAt, sessionUrl: t.sessionUrl, hasFrame: t.hasFrame, frameWidth: t.frameWidth, frameHeight: t.frameHeight, lastAction: t.lastAction })) });
       }
       const viewerFrameRoute = pathname.match(/^\/api\/viewer\/tasks\/([A-Za-z0-9_-]+)\/frame$/);
       if (req.method === 'GET' && viewerFrameRoute) {
