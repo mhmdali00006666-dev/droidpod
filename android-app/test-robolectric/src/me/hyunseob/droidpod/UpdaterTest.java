@@ -249,10 +249,23 @@ public class UpdaterTest {
         androidAsks();
         assertEquals(UpdateRules.CONFIRM, BridgeState.get().updatePhase);
         assertEquals("the question opens", "confirm.install", openedScreen());
+
+        Notification confirmation = confirmationNotification();
+        assertNotNull("Android's approval UI is reachable from a notification", confirmation);
+        assertEquals("Confirm the DroidPod update",
+                String.valueOf(confirmation.extras.getCharSequence(Notification.EXTRA_TITLE)));
+        assertNotNull("the notification body opens the exact installer intent", confirmation.contentIntent);
+        assertEquals("one explicit owner action", 1, confirmation.actions.length);
+        assertEquals("Confirm the DroidPod update", confirmation.actions[0].title.toString());
+        assertNotNull(confirmation.actions[0].actionIntent);
+        assertEquals("the approval notification is high priority", NotificationManager.IMPORTANCE_HIGH,
+                notifications().getNotificationChannel("droidpod_update_confirm").getImportance());
+
         Updater.showConfirmation();
         assertEquals("and can be brought back", "confirm.install", openedScreen());
 
         answer(PackageInstaller.STATUS_FAILURE_ABORTED);
+        assertNull("finished update removes the confirmation notification", confirmationNotification());
         assertEquals(UpdateRules.DECLINED, BridgeState.get().updateError);
         assertEquals(UpdateRules.IDLE, BridgeState.get().updatePhase);
         assertEquals("", TestApp.prefs().getString(Prefs.KEY_UPDATE_FROM, ""));
@@ -371,11 +384,11 @@ public class UpdaterTest {
         call();
         TestApp.settle();
         androidAsks();
-        assertEquals("Confirm the DroidPod update", notification());
+        assertEquals("Confirm the DroidPod update", confirmationNotificationTitle());
         takesAccessAway.run();
         assertEquals(how, UpdateRules.CANCELLED, BridgeState.get().updateError);
         assertEquals(how, 0, sessions().size());
-        assertNull(notification());
+        assertNull(confirmationNotification());
         giveAccessBack();
     }
 
@@ -573,6 +586,15 @@ public class UpdaterTest {
 
     private String notification() {
         Notification n = shadowOf(notifications()).getNotification(3);
+        return n == null ? null : String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TITLE));
+    }
+
+    private Notification confirmationNotification() {
+        return shadowOf(notifications()).getNotification(4);
+    }
+
+    private String confirmationNotificationTitle() {
+        Notification n = confirmationNotification();
         return n == null ? null : String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TITLE));
     }
 
