@@ -454,7 +454,7 @@ func main() {
 
 	localRPC := os.Getenv("LOCAL_RPC_URL")
 	if localRPC == "" {
-		localRPC = "http://127.0.0.1:18787/rpc"
+		localRPC = "http://127.0.0.1:28787/rpc"
 	}
 	localSecret := os.Getenv("LOCAL_SECRET")
 

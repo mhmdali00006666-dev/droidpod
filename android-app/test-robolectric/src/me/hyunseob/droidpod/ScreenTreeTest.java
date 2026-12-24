@@ -238,6 +238,17 @@ public class ScreenTreeTest {
         a.app("Chat", view(CHAT, "FrameLayout", 0, 0, 320, 470).add(
                 view(CHAT, "TextView", 0, 0, 320, 40).text("Alice").id(own + ":id/activity_log")));
         org.junit.Assert.assertTrue(a.capture("{}").contains("Alice"));
+
+        // The parallel server must also keep the original install's private activity log out.
+        a.clear();
+        String original = "me.hyunseob.droidpod";
+        a.app("Original DroidPod", view(original, "FrameLayout", 0, 0, 320, 470).add(
+                view(original, "LinearLayout", 0, 40, 320, 400)
+                        .id(original + ":id/activity_log").add(
+                                view(original, "TextView", 0, 40, 320, 80)
+                                        .text("Original Agent private action"))));
+        String originalScreen = a.capture("{\"format\":\"json\",\"only_interactive\":false}");
+        org.junit.Assert.assertFalse(originalScreen, originalScreen.contains("Original Agent private action"));
     }
 
     @Test

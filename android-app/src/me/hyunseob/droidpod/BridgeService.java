@@ -37,15 +37,21 @@ import org.json.JSONObject;
 
 public class BridgeService extends Service {
     private static final String TAG = "DroidPod";
-    public static final String PACKAGE = "me.hyunseob.droidpod";
+    public static final String PACKAGE = "me.hyunseob.droidpod.parallel";
+    private static final String ORIGINAL_PACKAGE = "me.hyunseob.droidpod";
+
+    /** Both installs share a codebase; neither app may inspect or control either app UI. */
+    public static boolean isDroidPodPackage(String packageName) {
+        return PACKAGE.equals(packageName) || ORIGINAL_PACKAGE.equals(packageName);
+    }
     /** Restart tsfunnel even when hostname and auth key are unchanged (the UI's explicit restart). */
     public static final String EXTRA_FORCE_RESTART = "force_restart";
     public static final String CHANNEL_ID = "droidpod_channel";
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
     private static final int ALERT_NOTIFICATION_ID = 2;
-    static final int LOCAL_RPC_PORT = 18787;
+    static final int LOCAL_RPC_PORT = 28787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
-    static final int LOCAL_CONTROL_PORT = 18788;
+    static final int LOCAL_CONTROL_PORT = 28788;
 
     // What the activity and the accessibility service read about this service
     // lives in BridgeState, as one value that is replaced as a whole.
@@ -438,7 +444,7 @@ public class BridgeService extends Service {
 
     private void handleLocalHttp(Socket sock) {
         try {
-            sock.setSoTimeout(15000);
+            sock.setSoTimeout(55000);
             localLink.serve(sock, (method, path, body) -> {
                 if (!"POST".equals(method) || !("/rpc".equals(path)
                         || LocalLink.FILE_UPLOAD_PATH.equals(path) || LocalLink.FILE_DOWNLOAD_PATH.equals(path))) {
@@ -457,7 +463,7 @@ public class BridgeService extends Service {
                     String action = req.optString("action", "");
                     JSONObject params = req.optJSONObject("params");
                     if (params == null) params = new JSONObject();
-                    long cap = "read_list".equals(action) ? LONG_BUDGET_MS : MAX_BUDGET_MS;
+                    long cap = ("read_list".equals(action) || "termux_run_command".equals(action)) ? LONG_BUDGET_MS : MAX_BUDGET_MS;
                     long budget = Math.max(1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), cap));
                     String callerName = req.optString("caller_name", "");
                     // Set here on every request, so a client cannot name another one in its arguments.

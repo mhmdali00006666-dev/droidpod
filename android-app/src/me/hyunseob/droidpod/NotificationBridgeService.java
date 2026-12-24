@@ -357,7 +357,7 @@ public class NotificationBridgeService extends NotificationListenerService {
     /** Adds sbn to the history and returns what was stored, or null when it is not kept. */
     private JSONObject recordNotification(StatusBarNotification sbn) {
         String pkg = sbn.getPackageName();
-        if (BridgeService.PACKAGE.equals(pkg)) return null;
+        if (BridgeService.isDroidPodPackage(pkg)) return null;
         if (TakeControl.hideNotification(this, sbn.getPostTime())) {
             replyTargets.remove(sbn.getKey());
             return null;

@@ -2,7 +2,7 @@
 
 # MCP tools
 
-Use `tools/list` to see the tools and input schemas available to your token.
+The parallel build exposes 27 tools and two on-demand MCP resources. Use `tools/list` to see the input schemas available to your token.
 Both scopes can read `droidpod://guide` and `droidpod://script-api` through
 `resources/list` and `resources/read`. Compact results start with a JSON verdict
 followed by one line per screen node when a tree is included.
@@ -23,6 +23,7 @@ followed by one line per screen node when a tree is included.
 | `phone_click` | Click by `node_id`, a top-level [selector](#selectors), a `target` selector alias (compatible with `phone_type.target`; do not mix with top-level selector keys), or `x`/`y` (`coord_space: "screenshot"` for image pixels); `long_click`, `double_click` and `return_screenshot`. Never delivered twice |
 | `phone_clipboard` | `{"action":"read"}` returns the first clipboard item's text. `{"action":"write","text":"hello"}` replaces the clipboard without pasting. Both require control access and an unlocked screen. Both are refused while DroidPod or a protected app is visible. |
 | `phone_files` | [Transfer files](#file-transfers-phone_files-post-files-get-filesid) with `copy`, `write`, `list` or `get`. Requires control access. No screen lease. |
+| `phone_termux_run` | Run a Bash command inside Termux. Requires `phone:control`, the owner script policy, Android `RUN_COMMAND` permission and `allow-external-apps=true`; returns `stdout`, `stderr` and `exit_code`. A timeout can leave the command running (`unknown`). |
 | `phone_type` | Set the text of the focused field, of `node_id`, or of the field a `target` [selector](#selectors) names (any Unicode); `append`, `submit` (the field's IME action) |
 | `phone_scroll` | Scroll by `direction`, keep going `until_text` is visible (optional `exact: true`), or swipe between screen or [image coordinates](#image-coordinates) |
 | `phone_drag` | Press, optionally hold (`hold_ms`, default 500 ms for long-press drags; `0` for immediate slider/canvas drags), and drag between nodes, selectors, or screen/[image coordinates](#image-coordinates); `return_screenshot` |
@@ -42,6 +43,20 @@ followed by one line per screen node when a tree is included.
 | `phone_script` | Run synchronous JavaScript on the phone in one call. See [Scripts](scripts.md) |
 | `phone_run_script` | Run a saved script by `name`, with `args` |
 | `phone_scripts` | `list`, `get`, `save` or `delete` saved scripts |
+
+## Termux shell access
+
+`phone_termux_run` executes the supplied command as `bash -lc` inside the standard Termux package (`com.termux`). It does not install Termux or require Termux:API.
+
+Before the first call, the phone owner must:
+
+1. Install the standard Termux app.
+2. Grant DroidPod the Android permission **Termux RUN_COMMAND** (`com.termux.permission.RUN_COMMAND`).
+3. In Termux, set `allow-external-apps = true` in `~/.termux/termux.properties`, save it, and reopen Termux.
+
+This is a high-privilege shell bridge. Commands run with Termux's UID and access; they can install packages, read or modify Termux files, and delete data. Only grant `phone:control` to trusted clients and use it for commands the owner has authorized. DroidPod routes the call through its existing script-policy and approval system: `off` blocks it, and `saved_only` can require a one-time owner approval bound to the exact command and options.
+
+Arguments: `command` is required (up to 8192 characters); `cwd` and `stdin` are optional; `timeout_ms` is the result-wait budget (1000–40000 ms, default 15000). Output returns `stdout`, `stderr`, `exit_code` and original output lengths. Each output stream is capped at 16 KiB in the response. A timeout after dispatch returns `outcome: "unknown"`: Termux may still be running the command, so inspect Termux before retrying. The timeout does not promise to terminate the shell process.
 
 ## Phone status
 

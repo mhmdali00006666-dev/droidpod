@@ -76,8 +76,13 @@ PLATFORM="$(pick_version "$SDK/platforms" 36 34 android-)"
 ANDROID_JAR="$SDK/platforms/$PLATFORM/android.jar"
 [ -f "$ANDROID_JAR" ] || die "$ANDROID_JAR is missing."
 
-for tool in aapt2 d8 zipalign apksigner; do
-  [ -x "$BT/$tool" ] || die "$BT/$tool is missing."
+# Prefer native host tools (Termux on Android ARM); fall back to SDK host tools on CI.
+AAPT2="$(command -v aapt2 || echo "$BT/aapt2")"
+D8="$(command -v d8 || echo "$BT/d8")"
+ZIPALIGN="$(command -v zipalign || echo "$BT/zipalign")"
+APKSIGNER="$(command -v apksigner || echo "$BT/apksigner")"
+for tool in "$AAPT2" "$D8" "$ZIPALIGN" "$APKSIGNER"; do
+  [ -x "$tool" ] || die "$tool is missing or not executable."
 done
 echo "Using JDK $(javac -version 2>&1 | awk '{print $2}'), build-tools $BT_VERSION, platform $PLATFORM"
 
@@ -131,17 +136,41 @@ fi
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex" "$BUILD/native/lib/$TARGET_ABI"
+
+# Build a parallel Android package while retaining the existing Java namespace.
+APP_ID="${APP_ID:-me.hyunseob.droidpod.parallel}"
+APP_R_PACKAGE="${APP_R_PACKAGE:-me.hyunseob.droidpod}"
+[[ "$APP_ID" =~ ^[A-Za-z_][A-Za-z0-9_.]*$ ]] || die "Invalid APP_ID."
+[[ "$APP_R_PACKAGE" =~ ^[A-Za-z_][A-Za-z0-9_.]*$ ]] || die "Invalid APP_R_PACKAGE."
+APP_MANIFEST="$BUILD/AndroidManifest.xml"
+python3 - "$DIR/AndroidManifest.xml" "$APP_MANIFEST" "$APP_ID" <<'PYMANIFEST'
+from pathlib import Path
+import re
+import sys
+source, target, package = sys.argv[1:]
+text = Path(source).read_text()
+old = 'package="me.hyunseob.droidpod.parallel"'
+new = 'package="' + package + '"'
+if old not in text:
+    raise SystemExit("Expected parallel package attribute was not found.")
+text = text.replace(old, new, 1)
+count = 1
+if count != 1:
+    raise SystemExit("Could not set application package in manifest.")
+Path(target).write_text(text)
+PYMANIFEST
 cp "$TSBIN" "$BUILD/native/lib/$TARGET_ABI/libtsfunnel.so"
 chmod 755 "$BUILD/native/lib/$TARGET_ABI/libtsfunnel.so"
 
 echo "[1/6] aapt2 compile..."
-"$BT/aapt2" compile --dir "$DIR/res" -o "$BUILD/res.zip"
+"$AAPT2" compile --dir "$DIR/res" -o "$BUILD/res.zip"
 
 echo "[2/6] aapt2 link..."
-"$BT/aapt2" link \
+"$AAPT2" link \
   -o "$BUILD/unaligned.apk" \
   -I "$ANDROID_JAR" \
-  --manifest "$DIR/AndroidManifest.xml" \
+  --manifest "$APP_MANIFEST" \
+  --custom-package "$APP_R_PACKAGE" \
   --java "$BUILD/gen" \
   "$BUILD/res.zip"
 
@@ -153,14 +182,14 @@ javac -encoding UTF-8 -source 11 -target 11 -Xlint:-options \
 echo "[4/6] d8..."
 find "$BUILD/classes" -name "*.class" > "$BUILD/classes.txt"
 # shellcheck disable=SC2046
-"$BT/d8" --min-api 28 --lib "$ANDROID_JAR" --output "$BUILD/dex" $(cat "$BUILD/classes.txt")
+"$D8" --min-api 28 --lib "$ANDROID_JAR" --output "$BUILD/dex" $(cat "$BUILD/classes.txt")
 
 echo "[5/6] package classes.dex + libtsfunnel.so & zipalign..."
 cp "$BUILD/unaligned.apk" "$BUILD/with-dex.apk"
 (cd "$BUILD/dex" && zip -q -u "$BUILD/with-dex.apk" classes.dex)
 # Stored, not compressed: the binary is run from the extracted native lib dir.
 (cd "$BUILD/native" && zip -q -u -0 "$BUILD/with-dex.apk" "lib/$TARGET_ABI/libtsfunnel.so")
-"$BT/zipalign" -f -p 4 "$BUILD/with-dex.apk" "$BUILD/aligned.apk"
+"$ZIPALIGN" -f -p 4 "$BUILD/with-dex.apk" "$BUILD/aligned.apk"
 
 echo "[6/6] sign..."
 if [ -n "${KEYSTORE_PATH:-}" ]; then
@@ -188,10 +217,10 @@ else
 fi
 # Passwords travel through the environment, not the command line, so they do
 # not show up in process listings or CI logs.
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+"$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass env:KEYSTORE_PASS --key-pass env:KEY_PASS \
   --out "$BUILD/droidpod.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" verify "$BUILD/droidpod.apk"
+"$APKSIGNER" verify "$BUILD/droidpod.apk"
 
 echo "Built $BUILD/droidpod.apk ($TARGET_ABI, signed with $SIGNED_WITH)"
 ls -lh "$BUILD/droidpod.apk"

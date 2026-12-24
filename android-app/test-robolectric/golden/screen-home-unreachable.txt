@@ -1,5 +1,5 @@
 > open the app
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
 > nothing is listening on tsfunnel's control port
 > tap "Revoke Claude"
   dialog: "Revoke Claude?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
@@ -33,7 +33,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable

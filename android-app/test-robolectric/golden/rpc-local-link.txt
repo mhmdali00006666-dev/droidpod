@@ -8,7 +8,7 @@
 > POST /rpc {}
   answers: 200 {"ok":true,"result":{"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}}
 > POST /rpc {"action":"list_apps","params":"not an object"}
-  answers: 200 {"ok":true,"result":{"count":1,"apps":[{"name":"DroidPod","package":"me.hyunseob.droidpod"}]}}
+  answers: 200 {"ok":true,"result":{"count":1,"apps":[{"name":"DroidPod Parallel","package":"me.hyunseob.droidpod.parallel"}]}}
 > POST /rpc not json
   answers: 200 {"ok":false,"error_code":"bad_request","error":"Value not of type java.lang.String cannot be converted to JSONObject"}
 > POST /rpc 

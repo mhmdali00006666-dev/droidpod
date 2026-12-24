@@ -1002,6 +1002,17 @@ func (s *scriptRun) install() error {
 		"notificationAction": phone("notificationAction", "notification_action", true, firstObj("notificationAction", true), nil),
 		"replyNotification":  phone("replyNotification", "reply_notification", true, firstObj("replyNotification", true), nil),
 		"readList":           phone("readList", "read_list", true, firstObj("readList", true), nil),
+		"termuxRun": func(call goja.FunctionCall) goja.Value {
+			if !s.preflight("termuxRun", true) { return goja.Undefined() }
+			if len(call.Arguments) < 1 || len(call.Arguments) > 2 { s.throw("termuxRun", "invalid_args", outcomeNotSent, "expected a command string and optional options object.", nil) }
+			cmd, ok := call.Argument(0).Export().(string)
+			if !ok || strings.TrimSpace(cmd) == "" { s.throw("termuxRun", "invalid_args", outcomeNotSent, "command must be a non-empty string.", nil) }
+			params := map[string]any{"command": cmd}
+			if len(call.Arguments) == 2 { mergeInto(params, s.objArg("termuxRun", true, call.Argument(1))) }
+			res := s.call("termuxRun", "termux_run_command", true, params)
+			if res == nil { return goja.Undefined() }
+			return vm.ToValue(res)
+		},
 		// readField runs in JS. Give it only checked own data properties,
 		// without inherited defaults or getters from Object.prototype.
 		"__readFieldOptions": func(call goja.FunctionCall) goja.Value {

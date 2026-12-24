@@ -13,10 +13,10 @@ MCP client (Claude / ChatGPT / Meta Muse / ...)
 Tailscale Funnel edge (:443)          relays the encrypted TCP stream; TLS ends on the phone
   │  WireGuard / DERP                 (Tailnet Only mode skips the edge: tailnet devices connect directly)
   ▼
-Android phone ── one APK (me.hyunseob.droidpod)
+Android phone ── one APK (me.hyunseob.droidpod.parallel)
   ├─ libtsfunnel.so          Go: tsnet + Funnel + ACME, OAuth server, MCP server, webhook sender
-  │     ├─ 127.0.0.1:18787   → RPC to the app
-  │     └─ 127.0.0.1:18788   ← control from the app: clients, revoke, pause, webhook deliveries
+  │     ├─ 127.0.0.1:28787   → RPC to the parallel app
+  │     └─ 127.0.0.1:28788   ← control from the parallel app: clients, revoke, pause, webhook deliveries
   │        (both sealed with a per-launch secret that never travels: other apps on the phone
   │         can neither call them nor pose as either end)
   └─ BridgeService           foreground service, supervises libtsfunnel.so

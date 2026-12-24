@@ -16,7 +16,7 @@
   answers: {"outcome":"not_sent","error_code":"notification_listener_disabled","error":"Notification access is not enabled for DroidPod on the phone."}
   journal: {"tool":"phone_reply_notification","ts":<ts>,"outcome":"not_sent","summary":"9 chars op=op-0123456789-0123456789-0123456789-0123…","error_code":"notification_listener_disabled","took_ms":<took_ms>}
 > list_apps {}
-  answers: {"count":1,"apps":[{"name":"DroidPod","package":"me.hyunseob.droidpod"}]}
+  answers: {"count":1,"apps":[{"name":"DroidPod Parallel","package":"me.hyunseob.droidpod.parallel"}]}
 > list_apps {"query":"maps"}
   answers: {"count":0,"apps":[]}
 > reboot {}

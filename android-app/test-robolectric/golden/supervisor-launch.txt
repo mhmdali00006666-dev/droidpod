@@ -13,8 +13,8 @@
   given: TS_MODE=funnel
   given: DROIDPOD_SUPERVISED=1
   given: DROIDPOD_PAUSED is not set
-  given: LOCAL_RPC_URL=http://127.0.0.1:18787/rpc
-  given: LOCAL_CONTROL_ADDR=127.0.0.1:18788
+  given: LOCAL_RPC_URL=http://127.0.0.1:28787/rpc
+  given: LOCAL_CONTROL_ADDR=127.0.0.1:28788
   given: LOCAL_SECRET is the secret of this app start: true
   given: TS_STATE_DIR=<files>/tsnet-state
   given: HOME=<files>
@@ -46,8 +46,8 @@
   given: TS_MODE=tailnet
   given: DROIDPOD_SUPERVISED=1
   given: DROIDPOD_PAUSED=1
-  given: LOCAL_RPC_URL=http://127.0.0.1:18787/rpc
-  given: LOCAL_CONTROL_ADDR=127.0.0.1:18788
+  given: LOCAL_RPC_URL=http://127.0.0.1:28787/rpc
+  given: LOCAL_CONTROL_ADDR=127.0.0.1:28788
   given: LOCAL_SECRET is the secret of this app start: true
   given: TS_STATE_DIR=<files>/tsnet-state
   given: HOME=<files>

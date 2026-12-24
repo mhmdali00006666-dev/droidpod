@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="me.hyunseob.droidpod"
+    package="me.hyunseob.droidpod.parallel"
     android:versionCode="33"
     android:versionName="0.14.0">
 
@@ -29,13 +29,15 @@
          and newer skip the question before each update. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <queries><package android:name="com.termux" /></queries>
 
     <!-- No backups: the app's data is credentials (node key, token hashes,
          pairing code, webhook secret). allowBackup covers Android 11 and
          older and cloud backup; device-to-device transfer on Android 12+
          ignores it and is switched off by the rules file. -->
     <application
-        android:name=".DroidPodApplication"
+        android:name="me.hyunseob.droidpod.DroidPodApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:localeConfig="@xml/locales_config"
@@ -47,7 +49,7 @@
         android:theme="@style/App">
 
         <activity
-            android:name=".MainActivity"
+            android:name="me.hyunseob.droidpod.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -60,7 +62,7 @@
         <!-- Puts away a lock screen that asks for no PIN (see LockScreen). In a
              task of its own, so that opening it never brings MainActivity up. -->
         <activity
-            android:name=".LockScreenActivity"
+            android:name="me.hyunseob.droidpod.LockScreenActivity"
             android:exported="false"
             android:showWhenLocked="true"
             android:excludeFromRecents="true"
@@ -70,7 +72,7 @@
             android:theme="@style/SeeThrough" />
 
         <activity
-            android:name=".ClipboardActivity"
+            android:name="me.hyunseob.droidpod.ClipboardActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -82,7 +84,7 @@
              Shows an owner confirmation dialog on DroidPod's own UI (protected_ui)
              before saving into the private Share Inbox. -->
         <activity
-            android:name=".ShareReceiverActivity"
+            android:name="me.hyunseob.droidpod.ShareReceiverActivity"
             android:exported="true"
             android:label="@string/share_inbox_label"
             android:excludeFromRecents="true"
@@ -113,7 +115,7 @@
              started from BOOT_COMPLETED and is stopped after 6 hours per day, and
              this server has to come back after a reboot and stay up. -->
         <service
-            android:name=".BridgeService"
+            android:name="me.hyunseob.droidpod.BridgeService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -124,12 +126,12 @@
         <!-- MediaProjection foreground service for the legacy screenshot
              fallback (API 29 and older); consent is granted in MainActivity. -->
         <service
-            android:name=".LegacyCaptureService"
+            android:name="me.hyunseob.droidpod.LegacyCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
         <receiver
-            android:name=".BootReceiver"
+            android:name="me.hyunseob.droidpod.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -139,11 +141,13 @@
 
         <!-- Hears from Android's installer, through a PendingIntent of ours. -->
         <receiver
-            android:name=".UpdateReceiver"
+            android:name="me.hyunseob.droidpod.UpdateReceiver"
             android:exported="false" />
 
+        <receiver android:name="me.hyunseob.droidpod.TermuxResultReceiver" android:exported="false" />
+
         <service
-            android:name=".PhoneAccessibilityService"
+            android:name="me.hyunseob.droidpod.PhoneAccessibilityService"
             android:exported="true"
             android:label="@string/service_accessibility_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -156,7 +160,7 @@
         </service>
 
         <service
-            android:name=".NotificationBridgeService"
+            android:name="me.hyunseob.droidpod.NotificationBridgeService"
             android:exported="true"
             android:label="@string/service_notifications_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

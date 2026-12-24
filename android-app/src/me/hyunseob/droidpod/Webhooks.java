@@ -56,7 +56,7 @@ final class Webhooks {
         String url = Prefs.webhookUrl(app);
         if (url.isEmpty()) return false;
         String pkg = notification.optString("package", "");
-        if (pkg.isEmpty() || BridgeService.PACKAGE.equals(pkg)) return false;
+        if (pkg.isEmpty() || BridgeService.isDroidPodPackage(pkg)) return false;
         if (Prefs.isPaused(app) || TakeControl.blocked(app)) return false;
         if (Prefs.sensitiveGuardEnabled(app) && Prefs.sensitiveApps(app).covers(pkg)) return false;
         if (!matchesPackageFilter(Prefs.webhookPackages(app), pkg)) return false;

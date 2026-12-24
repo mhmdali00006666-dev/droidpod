@@ -374,7 +374,7 @@ public class GuardAppsTest {
         Transcript log = new Transcript();
         Screen s = Screen.launch(log);
         ListView rows = open(s, log);
-        assertEquals("no initial selection, no keyboard or DroidPod",
+        assertEquals("no initial selection, no keyboard or DroidPod Parallel",
                 "[ ] Acme Chat (com.acme.chat)\n"
                 + "[ ] Acme Mail (com.acme.mail)\n"
                 + "[ ] Bitwarden (com.x8bit.bitwarden)\n"
@@ -480,7 +480,7 @@ public class GuardAppsTest {
         EditText search = search(log);
         String[][] refused = {
             {"com.android.*", "System UI"}, {SYSTEM_UI, "System UI"}, {"com.keys.board", "Keyboard"},
-            {"com.example.home.*", "Launcher"}, {"me.hyunseob.*", "DroidPod"},
+            {"com.example.home.*", "Launcher"}, {"me.hyunseob.*", "DroidPod Parallel"},
         };
         for (String[] r : refused) {
             search.setText(r[0]);

@@ -269,8 +269,8 @@ func TestWebhookRejectsBadRequests(t *testing.T) {
 	}
 }
 
-// The app's RPC server (127.0.0.1:18787) and this process's control API
-// (127.0.0.1:18788) must be out of reach however the address is spelled.
+// The app's RPC server (127.0.0.1:28787) and this process's control API
+// (127.0.0.1:28788) must be out of reach however the address is spelled.
 func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 	rig := newHookRig(t)
 	rig.useTailnet()
@@ -290,6 +290,8 @@ func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 		"http://app.localhost/",
 		"http://127.0.0.1:18787/rpc",
 		"http://127.0.0.1:18788/control/status",
+		"http://127.0.0.1:28787/rpc",
+		"http://127.0.0.1:28788/control/status",
 		"https://127.0.0.1/",
 		"http://127.9.8.7/",
 		"http://[::1]:18788/control/revoke_all",

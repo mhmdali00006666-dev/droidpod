@@ -36,7 +36,7 @@ final class RpcDispatcher {
     static final String PARAM_CALLER_ID = "_caller_id";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "files", "scroll", "drag", "pinch", "key", "global_action", "open_app",
-            "open_url", "notification_action", "reply_notification", "read_list", "update"));
+            "open_url", "notification_action", "reply_notification", "read_list", "update", "termux_run_command"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
             "get_tree", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
             "open_app", "open_url", "notification_action", "read_list", "update"));
@@ -141,7 +141,7 @@ final class RpcDispatcher {
         // phone_files list/get stay behind phone:control (MUTATING contract), but read
         // files without touching the screen so they never block screen inputs or evict
         // the 5-entry input journal.
-        boolean serializeInput = mutating && !isReadOnlyFilesCall(action, p);
+        boolean serializeInput = mutating && !"termux_run_command".equals(action) && !isReadOnlyFilesCall(action, p);
         boolean showOverlay = OVERLAY_ACTIONS.contains(action);
         PhoneAccessibilityService ax = showOverlay ? PhoneAccessibilityService.instance : null;
         // A read can carry the previous control's full TTL. Never renew from the read path.
@@ -605,6 +605,9 @@ final class RpcDispatcher {
 
         if ("files".equals(action)) {
             return PhoneFiles.dispatch(ctx, ax, p);
+        }
+        if ("termux_run_command".equals(action)) {
+            return TermuxCommand.dispatch(ctx, p, deadline);
         }
 
         if (ax == null) {

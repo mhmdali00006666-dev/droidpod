@@ -1,5 +1,5 @@
 > open the app
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
 > tap "Settings"
 == Settings, everything in order
 ScrollView
@@ -7,7 +7,7 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
+        Text "DroidPod Parallel" color=#FFF1F3F5 size=20
         LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
           Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
           Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
@@ -276,7 +276,7 @@ ScrollView
 (nothing changed)
 > tap "Tailnet Only"
   pref network_mode: null -> tailnet
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
   toast: "Tailnet Only. Restarting; public access is off."
 == Tailnet Only (changes)
             LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
@@ -286,7 +286,7 @@ ScrollView
 +             Text "Tailnet Only" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
 > tap "Public Funnel"
   pref network_mode: tailnet -> funnel
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
   toast: "Public Funnel. Restarting; the MCP URL is public again."
 == Public Funnel again (changes)
             LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
@@ -296,7 +296,7 @@ ScrollView
 +             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
 > type " My Phone_2! " into field 1
 > tap "Save & Restart"
-  starts service: .BridgeService force_restart=true ts_hostname="myphone2"
+  starts service: me.hyunseob.droidpod.BridgeService force_restart=true ts_hostname="myphone2"
   toast: "Restarting as myphone2"
 == a hostname is cleaned before it is saved (changes)
             LinearLayout top=8
@@ -354,7 +354,7 @@ ScrollView
   state mcpUrl: "https://droidpod.tail1234.ts.net/mcp" -> ""
   state lastStatus: "Serving MCP over Tailscale Funnel." -> "Resetting Tailscale node…"
   pref ts_authkey: tskey-auth-stale -> null
-  starts service: .BridgeService
+  starts service: me.hyunseob.droidpod.BridgeService
   toast: "Resetting Tailscale node… Sign in again once ready."
 == resetting the Tailscale node clears state and restarts (changes)
                   LinearLayout

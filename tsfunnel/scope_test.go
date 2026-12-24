@@ -74,6 +74,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		"phone_click":               {"node_id": "n1"},
 		"phone_clipboard":           {"action": "read"},
 		"phone_files":               {"action": "copy", "source": "file_example", "destination": "gallery"},
+		"phone_termux_run":          {"command": "echo read-only must not run"},
 		"phone_type":                {"text": "hello"},
 		"phone_scroll":              {"direction": "down"},
 		"phone_drag":                {"x1": 10, "y1": 20, "x2": 100, "y2": 200},
