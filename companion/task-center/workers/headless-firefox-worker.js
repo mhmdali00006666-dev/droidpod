@@ -52,7 +52,7 @@ async function runBrowserTask(task, ctx) {
             await ctx.reportAction({ action:'click', x:found.x, y:found.y, width:found.width, height:found.height, target:'اختيار أول فيديو من نتائج YouTube' });
             await sleep(3500, undefined, { signal:ctx.signal });
           }
-          const first = await wd(PORT, `${path}/execute/sync`, 'POST', { script:'const v=document.querySelector("video");if(!v)return {found:false};v.muted=true;v.play().catch(()=>{});return {found:true,paused:v.paused,readyState:v.readyState,currentTime:v.currentTime};', args:[] }).catch(() => ({found:false}));
+          const first = await wd(PORT, `${path}/execute/sync`, 'POST', { script:'const v=document.querySelector("video");if(!v)return {found:false};v.muted=true;v.loop=true;v.play().catch(()=>{});return {found:true,paused:v.paused,loop:v.loop,readyState:v.readyState,currentTime:v.currentTime};', args:[] }).catch(() => ({found:false}));
           await sleep(1200, undefined, { signal:ctx.signal });
           const second = await wd(PORT, `${path}/execute/sync`, 'POST', { script:'const v=document.querySelector("video");return v?{found:true,paused:v.paused,readyState:v.readyState,currentTime:v.currentTime}:{found:false};', args:[] }).catch(() => ({found:false}));
           const playing = Boolean(first.found && second.found && !second.paused && second.currentTime > first.currentTime);
