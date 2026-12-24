@@ -9,6 +9,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.app.NotificationChannel;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -249,10 +250,23 @@ public class UpdaterTest {
         androidAsks();
         assertEquals(UpdateRules.CONFIRM, BridgeState.get().updatePhase);
         assertEquals("the question opens", "confirm.install", openedScreen());
+
+        Notification confirmation = confirmationNotification();
+        assertNotNull("Android's approval UI is reachable from a notification", confirmation);
+        assertEquals("Confirm the DroidPod update",
+                String.valueOf(confirmation.extras.getCharSequence(Notification.EXTRA_TITLE)));
+        assertNotNull("the notification body opens the exact installer intent", confirmation.contentIntent);
+        assertEquals("one explicit owner action", 1, confirmation.actions.length);
+        assertEquals("Confirm the DroidPod update", confirmation.actions[0].title.toString());
+        assertNotNull(confirmation.actions[0].actionIntent);
+        assertEquals("the approval notification is high priority", NotificationManager.IMPORTANCE_HIGH,
+                notifications().getNotificationChannel("droidpod_update_confirm").getImportance());
+
         Updater.showConfirmation();
         assertEquals("and can be brought back", "confirm.install", openedScreen());
 
         answer(PackageInstaller.STATUS_FAILURE_ABORTED);
+        assertNull("finished update removes the confirmation notification", confirmationNotification());
         assertEquals(UpdateRules.DECLINED, BridgeState.get().updateError);
         assertEquals(UpdateRules.IDLE, BridgeState.get().updatePhase);
         assertEquals("", TestApp.prefs().getString(Prefs.KEY_UPDATE_FROM, ""));
@@ -371,11 +385,11 @@ public class UpdaterTest {
         call();
         TestApp.settle();
         androidAsks();
-        assertEquals("Confirm the DroidPod update", notification());
+        assertEquals("Confirm the DroidPod update", confirmationNotificationTitle());
         takesAccessAway.run();
         assertEquals(how, UpdateRules.CANCELLED, BridgeState.get().updateError);
         assertEquals(how, 0, sessions().size());
-        assertNull(notification());
+        assertNull(confirmationNotification());
         giveAccessBack();
     }
 
@@ -467,6 +481,14 @@ public class UpdaterTest {
     public void theNewVersionSaysThatItWorkedAndCleansUp() throws Exception {
         TestApp.prefs().edit().putString(Prefs.KEY_UPDATE_FROM, "0.0.1")
                 .putString(Prefs.KEY_UPDATE_LATEST, Updater.currentVersion(ctx)).commit();
+        NotificationChannel confirmationChannel = new NotificationChannel(
+                "droidpod_update_confirm", "Updates", NotificationManager.IMPORTANCE_HIGH);
+        notifications().createNotificationChannel(confirmationChannel);
+        notifications().notify(4, new Notification.Builder(ctx, confirmationChannel.getId())
+                .setSmallIcon(R.drawable.ic_stat_droidpod)
+                .setContentTitle("Confirm the DroidPod update")
+                .build());
+        assertNotNull("a stale confirmation notification exists before the replaced process starts", confirmationNotification());
         File dir = new File(ctx.getNoBackupFilesDir(), "update");
         assertTrue(dir.mkdirs());
         Files.write(new File(dir, "droidpod.apk").toPath(), APK);
@@ -474,6 +496,7 @@ public class UpdaterTest {
                 .createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
         start();
         assertEquals("DroidPod is now " + Updater.currentVersion(ctx), notification());
+        assertNull("a confirmation notification from the replaced process is cleared", confirmationNotification());
         assertEquals("", BridgeState.get().updateLatest);
         assertEquals(0, downloads().length);
         assertEquals(0, sessions().size());
@@ -573,6 +596,15 @@ public class UpdaterTest {
 
     private String notification() {
         Notification n = shadowOf(notifications()).getNotification(3);
+        return n == null ? null : String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TITLE));
+    }
+
+    private Notification confirmationNotification() {
+        return shadowOf(notifications()).getNotification(4);
+    }
+
+    private String confirmationNotificationTitle() {
+        Notification n = confirmationNotification();
         return n == null ? null : String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TITLE));
     }
 

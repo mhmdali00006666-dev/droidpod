@@ -246,8 +246,13 @@ final class Diagnostics {
     }
 
     static String failure(Exception e) {
-        if (e.getCause() instanceof SocketTimeoutException) return "timeout";
-        if (e.getCause() instanceof ConnectException) return "connect";
+        // Networking and the platform URL stack can wrap the socket exception
+        // more than once. Classify the underlying cause, not only the first wrapper.
+        Set<Throwable> seen = new HashSet<>();
+        for (Throwable cause = e; cause != null && seen.add(cause); cause = cause.getCause()) {
+            if (cause instanceof SocketTimeoutException) return "timeout";
+            if (cause instanceof ConnectException) return "connect";
+        }
         if (e instanceof LocalLink.LinkException && e.getCause() == null && !((LocalLink.LinkException) e).sent)
             return "refused";
         return "failed";

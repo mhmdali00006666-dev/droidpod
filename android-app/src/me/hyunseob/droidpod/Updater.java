@@ -51,6 +51,8 @@ final class Updater {
     private static final String TAG = "DroidPod";
     static final String CHANNEL_ID = "droidpod_updates";
     private static final int NOTIFICATION_ID = 3;
+    private static final int CONFIRM_NOTIFICATION_ID = 4;
+    private static final String CONFIRM_CHANNEL_ID = "droidpod_update_confirm";
     private static final long CHECK_EVERY_MS = TimeUnit.HOURS.toMillis(24);
     private static final long RETRY_AFTER_MS = TimeUnit.HOURS.toMillis(1);
     private static final long MAX_JOB_MS = TimeUnit.MINUTES.toMillis(20);
@@ -246,6 +248,7 @@ final class Updater {
             if (job != null) return;
             deleteDownloads(ctx);
             abandonSessions(ctx);
+            cancelConfirmationNotification(ctx);
         });
     }
 
@@ -593,11 +596,11 @@ final class Updater {
                 cancelAgentUpdate(j.clientId);
                 return;
             }
-            // The owner may not be looking at the phone when a client asked for the update.
-            if (j.clientId != null) {
-                notify(ctx, ctx.getString(R.string.update_confirm_title),
-                        ctx.getString(R.string.update_confirm_body));
-            }
+            // Android 12+ may defer an activity launch from this broadcast receiver.
+            // Put the exact installer confirmation behind a visible notification action,
+            // so the owner can open the system-owned approval UI even when background
+            // activity launch restrictions prevent showConfirmation() from surfacing it.
+            notifyConfirmation(ctx, confirm);
             showConfirmation();
             return;
         }
@@ -633,6 +636,7 @@ final class Updater {
         j.ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit().remove(Prefs.KEY_UPDATE_FROM).apply();
         NotificationManager nm = (NotificationManager) j.ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
+        cancelConfirmationNotification(j.ctx);
         Log.w(TAG, "update to " + j.version + " ended: " + code);
     }
 
@@ -757,6 +761,43 @@ final class Updater {
                     .build());
         } catch (RuntimeException e) {
             Log.w(TAG, "update notification failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private static void cancelConfirmationNotification(Context ctx) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(CONFIRM_NOTIFICATION_ID);
+    }
+
+    /**
+     * A notification whose action opens Android's own package-installer confirmation.
+     * It does not approve or install anything by itself; the owner must still confirm
+     * in the system UI.
+     */
+    private static void notifyConfirmation(Context ctx, Intent confirm) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            NotificationChannel channel = new NotificationChannel(CONFIRM_CHANNEL_ID,
+                    ctx.getString(R.string.channel_updates_name), NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription(ctx.getString(R.string.update_confirm_body));
+            nm.createNotificationChannel(channel);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent openInstaller = PendingIntent.getActivity(ctx, CONFIRM_NOTIFICATION_ID,
+                    new Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags);
+            Notification.Builder builder = new Notification.Builder(ctx, CONFIRM_CHANNEL_ID)
+                    .setContentTitle(ctx.getString(R.string.update_confirm_title))
+                    .setContentText(ctx.getString(R.string.update_confirm_body))
+                    .setStyle(new Notification.BigTextStyle().bigText(ctx.getString(R.string.update_confirm_body)))
+                    .setSmallIcon(R.drawable.ic_stat_droidpod)
+                    .setContentIntent(openInstaller)
+                    .setAutoCancel(false)
+                    .addAction(new Notification.Action.Builder(null,
+                            ctx.getString(R.string.update_confirm_title), openInstaller).build());
+            nm.notify(CONFIRM_NOTIFICATION_ID, builder.build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "update confirmation notification failed: " + e.getClass().getSimpleName());
         }
     }
 
