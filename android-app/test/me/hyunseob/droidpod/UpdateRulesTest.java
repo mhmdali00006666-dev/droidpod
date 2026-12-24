@@ -38,7 +38,7 @@ final class UpdateRulesTest {
         Check.eq("droidpod-v0.8.0-armeabi-v7a.apk", UpdateRules.apkName("0.8.0", new String[] {"x86", "armeabi-v7a"}),
                 "skip unsupported ABIs");
         Check.eq("", UpdateRules.apkName("0.8.0", new String[] {"x86", "riscv64"}), "no file for other processors");
-        Check.eq("https://github.com/HyunSeob/droidpod/releases/download/v0.8.0/SHA256SUMS.txt",
+        Check.eq("https://github.com/mhmdali00006666-dev/droidpod/releases/download/v0.8.0/SHA256SUMS.txt",
                 UpdateRules.downloadUrl("0.8.0", UpdateRules.SUMS_FILE), "where a release's files are");
 
         String a = repeat('a'), b = repeat('B');
