@@ -45,6 +45,8 @@ Try these prompts with a paired agent. The examples depend on the apps and accou
 For event-driven workflows, a [notification webhook](docs/webhook.md) can forward new alerts
 from selected apps to your own endpoint.
 
+DroidPod Parallel also includes an in-app entry to the phone-local [Task Center and Monitoring Wall](docs/task-center.md). The companion runs in Termux on loopback only; compatible workers must connect before tasks execute or real screen frames appear.
+
 ## Why DroidPod?
 
 The phone runs its own server. No USB debugging or computer needs to stay on.

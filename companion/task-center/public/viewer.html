@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>شاشات المهام — DroidPod</title>
+<meta name="theme-color" content="#141b22">
+<link rel="manifest" href="/viewer.webmanifest">
+<link rel="stylesheet" href="/viewer.css">
+</head>
+<body>
+<header class="top">
+  <div><strong>شاشات المهام</strong><small>مركز المهام المحلي · عرض مباشر</small></div>
+  <span id="live" class="live">جارٍ الاتصال</span>
+</header>
+<section class="summary">
+  <div><b id="running">0</b><span>تعمل</span></div>
+  <div><b id="queued">0</b><span>بالانتظار</span></div>
+  <div><b id="workers">0</b><span>عمال متصلون</span></div>
+  <div><b id="slots">0/10</b><span>الخانات</span></div>
+</section>
+<div class="subline"><span id="lease">شاشة الهاتف متاحة</span><span id="updated">—</span></div>
+<main id="cards" class="cards" aria-live="polite"></main>
+<footer>المعاينات تظهر عند وصول صور حقيقية من العامل. هذه الشاشة للعرض فقط.</footer>
+<script src="/viewer.js" defer></script>
+</body>
+</html>

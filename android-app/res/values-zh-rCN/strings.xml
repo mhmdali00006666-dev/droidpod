@@ -576,4 +576,19 @@
     <string name="diag_ts_online">Tailscale 在线</string>
     <string name="diag_control_bound">本地控制开始监听</string>
     <string name="diag_control_bind_failed">本地控制端口监听失败</string>
+
+    <string name="task_center_title">任务中心</string>
+    <string name="task_center_description">管理并行任务，并在此手机上查看每个工作器的真实活动。执行任务需要有工作器连接。</string>
+    <string name="task_center_open_manager">管理任务</string>
+    <string name="task_center_open_wall">监控墙</string>
+    <string name="task_center_activity_title">任务中心</string>
+    <string name="task_center_tab_manager">任务管理器</string>
+    <string name="task_center_tab_wall">监控墙</string>
+    <string name="task_center_back">返回</string>
+    <string name="task_center_service_offline">任务中心未运行</string>
+    <string name="task_center_service_offline_desc">本地 Termux 服务不可用。请在此手机上启动；服务仅在 127.0.0.1 上运行。</string>
+    <string name="task_center_start_service">启动本地服务</string>
+    <string name="task_center_retry">重试</string>
+    <string name="task_center_starting">正在启动本地服务…</string>
+    <string name="task_center_start_failed">无法启动本地服务。请检查 Termux 和 DroidPod 的 RUN_COMMAND 权限。</string>
 </resources>

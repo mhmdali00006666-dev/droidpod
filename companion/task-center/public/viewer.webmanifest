@@ -1,0 +1,15 @@
+{
+  "id": "/viewer",
+  "name": "شاشات المهام — DroidPod",
+  "short_name": "المهام",
+  "description": "عارض مباشر للقراءة فقط لحالات وشاشات مهام DroidPod",
+  "start_url": "/viewer",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101418",
+  "theme_color": "#141b22",
+  "icons": [
+    {"src": "/viewer-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

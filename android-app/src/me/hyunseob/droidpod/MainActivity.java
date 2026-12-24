@@ -773,6 +773,21 @@ public class MainActivity extends Activity {
         accessCard.addView(settingRow(getString(R.string.hardware_pause_title), pauseDesc, hardwarePause), topMargin(14));
 
         container.addView(accessCard, topMargin(14));
+
+        // Local companion: multi-task scheduling and the real monitoring wall.
+        LinearLayout taskCenterCard = card();
+        taskCenterCard.addView(text(getString(R.string.task_center_title), 16, TEXT, true));
+        TextView taskCenterDescription = text(getString(R.string.task_center_description),
+                12, TEXT_DIM, false);
+        taskCenterDescription.setLineSpacing(dp(2), 1f);
+        taskCenterCard.addView(taskCenterDescription, topMargin(5));
+        Button openTaskManager = button(getString(R.string.task_center_open_manager), true);
+        openTaskManager.setOnClickListener(v -> openTaskCenter(TaskCenterActivity.PAGE_MANAGER));
+        Button openMonitoringWall = button(getString(R.string.task_center_open_wall), false);
+        openMonitoringWall.setOnClickListener(v -> openTaskCenter(TaskCenterActivity.PAGE_WALL));
+        taskCenterCard.addView(buttonRow(openTaskManager, openMonitoringWall), topMargin(12));
+        container.addView(taskCenterCard, topMargin(14));
+
         return container;
     }
 
@@ -1378,7 +1393,7 @@ public class MainActivity extends Activity {
 
     private String appVersionName() {
         String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.14.1" : v;
+        return v.isEmpty() ? "0.15.0" : v;
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -2519,6 +2534,12 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-webhook-test").start();
+    }
+
+    private void openTaskCenter(String page) {
+        Intent intent = new Intent(this, TaskCenterActivity.class);
+        intent.putExtra(TaskCenterActivity.EXTRA_PAGE, page);
+        open(intent, null);
     }
 
     private void bindPrompt(Button button, String prompt) {

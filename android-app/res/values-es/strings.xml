@@ -581,4 +581,19 @@
     <string name="diag_ts_online">Tailscale en línea</string>
     <string name="diag_control_bound">Control local en escucha</string>
     <string name="diag_control_bind_failed">No se pudo escuchar en el puerto de control local</string>
+
+    <string name="task_center_title">Centro de tareas</string>
+    <string name="task_center_description">Administra tareas paralelas y consulta la actividad real de cada agente en este teléfono. Se necesita un agente conectado para ejecutar tareas.</string>
+    <string name="task_center_open_manager">Administrar tareas</string>
+    <string name="task_center_open_wall">Panel de supervisión</string>
+    <string name="task_center_activity_title">Centro de tareas</string>
+    <string name="task_center_tab_manager">Gestor de tareas</string>
+    <string name="task_center_tab_wall">Panel de supervisión</string>
+    <string name="task_center_back">Atrás</string>
+    <string name="task_center_service_offline">El centro de tareas no está en ejecución</string>
+    <string name="task_center_service_offline_desc">El servicio local de Termux no está disponible. Inícialo en este teléfono; permanece en 127.0.0.1.</string>
+    <string name="task_center_start_service">Iniciar servicio local</string>
+    <string name="task_center_retry">Reintentar</string>
+    <string name="task_center_starting">Iniciando servicio local…</string>
+    <string name="task_center_start_failed">No se pudo iniciar el servicio local. Comprueba Termux y el permiso RUN_COMMAND de DroidPod.</string>
 </resources>

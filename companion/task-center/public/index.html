@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151f">
+  <title>مركز المهام والمراقبة — DroidPod</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <section id="loginGate" class="login-gate" aria-labelledby="loginTitle">
+    <div class="login-card">
+      <p class="eyebrow">حماية لوحة التحكم</p>
+      <h1 id="loginTitle">افتح مركز المهام</h1>
+      <p>أدخل مفتاح لوحة التحكم الذي يعرضه الأمر <code>./bin/dashboard-key.sh</code> داخل Termux على الهاتف. لا تستخدم مفتاح العامل هنا.</p>
+      <form id="loginForm">
+        <label for="dashboardToken">مفتاح لوحة التحكم</label>
+        <input id="dashboardToken" type="password" autocomplete="current-password" required minlength="64" maxlength="64" placeholder="64 خانة" spellcheck="false">
+        <button class="primary" type="submit">فتح اللوحة</button>
+        <p id="loginError" class="hint" role="alert"></p>
+      </form>
+    </div>
+  </section>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">DROIDPOD · مركز التشغيل المحلي</p>
+      <h1>مدير المهام وجدار المراقبة</h1>
+      <p class="subhead">إدارة حتى 10 مهام ومشاهدة ما يرسله كل عامل فعلياً.</p>
+    </div>
+    <div class="status-cluster">
+      <span class="local-pill"><i></i> يعمل محلياً على هذا الجهاز</span>
+      <span id="workerCount" class="counter">0 عامل متصل</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary-grid" aria-label="ملخص المهام">
+      <article><span>إجمالي الخانات</span><strong id="totalCount">0 / 10</strong></article>
+      <article><span>قيد التنفيذ</span><strong id="runningCount">0</strong></article>
+      <article><span>في الانتظار</span><strong id="queuedCount">0</strong></article>
+      <article><span>شاشة الهاتف المحجوزة</span><strong id="screenLease">متاحة</strong></article>
+    </section>
+
+    <section class="workspace">
+      <aside class="sidebar">
+        <div class="section-heading"><div><p class="eyebrow">إضافة مهمة</p><h2>مهمة جديدة</h2></div><span class="limit" id="slotLimit">10 خانات</span></div>
+        <form id="taskForm">
+          <label for="taskName">اسم المهمة</label>
+          <input id="taskName" maxlength="80" required placeholder="مثال: فحص واجهة المتجر">
+          <label for="taskKind">نوع المهمة</label>
+          <select id="taskKind">
+            <option value="background">خلفية — لا تحتاج الشاشة</option>
+            <option value="browser">متصفح مستقل</option>
+            <option value="phone">تتحكم بشاشة الهاتف</option>
+          </select>
+          <label for="taskDescription">التفاصيل (اختياري)</label>
+          <textarea id="taskDescription" rows="4" maxlength="1000" placeholder="ما المطلوب من العامل؟"></textarea>
+          <button id="createButton" class="primary" type="submit">إضافة إلى الخانات</button>
+          <p class="hint">إضافة المهمة لا تشغّل عاملاً تلقائياً. يلزم ربط عامل متوافق حتى يبدأ التنفيذ.</p>
+        </form>
+        <div class="rule-card">
+          <h3>قواعد توزيع الموارد</h3>
+          <p>3 مهام خلفية متزامنة كحد أقصى.</p>
+          <p>جلستا متصفح مستقلتان كحد أقصى.</p>
+          <p>تحكم واحد فقط بشاشة الهاتف في اللحظة نفسها.</p>
+        </div>
+      </aside>
+
+      <section class="monitor-section">
+        <div class="section-heading monitor-heading">
+          <div><p class="eyebrow">لوحة المراقبة الحية</p><h2>نوافذ المهام</h2></div>
+          <div class="legend"><span><i class="dot live"></i> عامل يرسل بيانات</span><span><i class="dot waiting"></i> لا يوجد بث</span></div>
+        </div>
+        <div id="taskWall" class="task-wall" aria-live="polite">
+          <div class="empty-wall"><div class="empty-icon">▦</div><h3>لا توجد مهام بعد</h3><p>أضف مهمة من الجانب لتظهر نافذتها هنا.</p></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="workers-panel">
+      <div class="section-heading"><div><p class="eyebrow">اتصال المنفذين</p><h2>العمال المتصلون</h2></div><span class="hint-inline">تظهر هنا العمال الذين يرسلون نبضات اتصال.</span></div>
+      <div id="workersList" class="workers-list"><p class="empty-text">لا يوجد عامل متصل حالياً. ستبقى المهام في الطابور حتى يتصل عامل متوافق.</p></div>
+    </section>
+  </main>
+  <footer>لا تُنشأ محادثات أو صور تجريبية. تظهر الشاشة والمحادثة فقط عندما يرسلها عامل متصل إلى هذا المركز.</footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

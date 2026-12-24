@@ -599,4 +599,19 @@
     <string name="diag_ts_online">Tailscale online</string>
     <string name="diag_control_bound">Local control listening</string>
     <string name="diag_control_bind_failed">Could not listen on local control port</string>
+
+    <string name="task_center_title">Task Center</string>
+    <string name="task_center_description">Manage parallel tasks and view each worker’s real activity on this phone. A connected worker is required to execute tasks.</string>
+    <string name="task_center_open_manager">Manage tasks</string>
+    <string name="task_center_open_wall">Monitoring wall</string>
+    <string name="task_center_activity_title">Task Center</string>
+    <string name="task_center_tab_manager">Task manager</string>
+    <string name="task_center_tab_wall">Monitoring wall</string>
+    <string name="task_center_back">Back</string>
+    <string name="task_center_service_offline">Task Center is not running</string>
+    <string name="task_center_service_offline_desc">The local Termux service is unavailable. Start it on this phone; it stays on 127.0.0.1.</string>
+    <string name="task_center_start_service">Start local service</string>
+    <string name="task_center_retry">Try again</string>
+    <string name="task_center_starting">Starting local service…</string>
+    <string name="task_center_start_failed">Could not start the local service. Check Termux and DroidPod’s RUN_COMMAND permission.</string>
 </resources>
