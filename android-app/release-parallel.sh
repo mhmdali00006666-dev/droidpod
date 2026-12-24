@@ -24,7 +24,7 @@ if not m: raise SystemExit("versionName missing from manifest")
 print(m.group(1))
 PYVERSION
 )"
-[[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || { echo "Invalid app version." >&2; exit 1; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid app version." >&2; exit 1; }
 BRANCH="$(git -C "$ROOT" branch --show-current)"
 [ "$BRANCH" = "feat/parallel-v0.14.0-integration" ] || { echo "Wrong branch: $BRANCH" >&2; exit 1; }
 [ -s "$ROOT/tsfunnel/libtsfunnel.so" ] || { echo "ARM64 libtsfunnel.so is missing." >&2; exit 1; }
