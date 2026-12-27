@@ -153,7 +153,6 @@ public class MainActivity extends Activity {
     private TextView statusDetail;
     private Button statusActionBtn;
     private MainUi.Action statusButtonAction;
-    private Button endTakeControl;
     private LinearLayout warningBanner;
     private TextView warningText;
     private Button warningActionBtn;
@@ -286,14 +285,6 @@ public class MainActivity extends Activity {
         });
 
         contentColumn.addView(buildTopBar());
-        endTakeControl = button(getString(R.string.take_control_end), false);
-        endTakeControl.setOnClickListener(v -> askDanger(new AlertDialog.Builder(this)
-                .setTitle(R.string.take_control_end)
-                .setMessage(R.string.take_control_confirm)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.take_control_release, (dialog, which) -> releaseTakeControl())));
-        contentColumn.addView(endTakeControl, topMargin(12));
-
         setupContainer = buildSetupView();
         homeContainer = buildHomeView();
         settingsContainer = buildSettingsView();
@@ -788,6 +779,25 @@ public class MainActivity extends Activity {
         taskCenterCard.addView(buttonRow(openTaskManager, openMonitoringWall), topMargin(12));
         container.addView(taskCenterCard, topMargin(14));
 
+        // Native Agent Core dashboard: text-first monitoring and status only.
+        // Refresh reads the current accessibility summary; it never acquires
+        // a screen lease and exposes no UI input action.
+        LinearLayout agentCoreCard = card();
+        agentCoreCard.addView(text("نواة الوكلاء والمراقبة المستقلة", 16, TEXT, true));
+        TextView agentCoreStatus = text(AgentCoreRuntime.statusSummary(), 12, TEXT_DIM, false);
+        agentCoreStatus.setLineSpacing(dp(2), 1f);
+        agentCoreCard.addView(agentCoreStatus, topMargin(7));
+        TextView agentCoreMonitor = text(AgentCoreRuntime.monitorSummary(), 12, TEXT, false);
+        agentCoreMonitor.setLineSpacing(dp(3), 1f);
+        agentCoreCard.addView(agentCoreMonitor, topMargin(7));
+        Button refreshAgentCore = button("تحديث حالة المراقبة", false);
+        refreshAgentCore.setOnClickListener(v -> {
+            agentCoreStatus.setText(AgentCoreRuntime.statusSummary());
+            agentCoreMonitor.setText(AgentCoreRuntime.monitorSummary());
+        });
+        agentCoreCard.addView(refreshAgentCore, topMargin(10));
+        container.addView(agentCoreCard, topMargin(14));
+
         return container;
     }
 
@@ -1087,7 +1097,6 @@ public class MainActivity extends Activity {
 
     /** Draws what {@link MainUi} worked out. */
     private void render(MainUi ui) {
-        endTakeControl.setVisibility(ui.st.takeBlocked || TakeControl.blocked(this) ? View.VISIBLE : View.GONE);
         setupContainer.setVisibility(ui.showFirstRunSetup ? View.VISIBLE : View.GONE);
         homeContainer.setVisibility(ui.activeTab == TAB_HOME && !ui.showFirstRunSetup ? View.VISIBLE : View.GONE);
         settingsContainer.setVisibility(ui.activeTab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
@@ -1393,7 +1402,7 @@ public class MainActivity extends Activity {
 
     private String appVersionName() {
         String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.15.1" : v;
+        return v.isEmpty() ? "0.15.10" : v;
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -2424,22 +2433,6 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-pairing-unlock").start();
-    }
-
-    private void releaseTakeControl() {
-        setEnabled(endTakeControl, false);
-        ControlClient.controlPool.execute(() -> {
-            try {
-                ControlClient.endTakeControl();
-            } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, R.string.take_control_error, Toast.LENGTH_LONG).show());
-            }
-            ControlClient.pollControl(this);
-            runOnUiThread(() -> {
-                setEnabled(endTakeControl, true);
-                updateUi();
-            });
-        });
     }
 
     private void confirmRevokeAll() {

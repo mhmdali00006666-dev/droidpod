@@ -3,13 +3,15 @@
   "name": "io.github.HyunSeob/droidpod",
   "title": "DroidPod",
   "description": "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts.",
-  "version": "0.15.1",
+  "version": "0.15.10",
   "websiteUrl": "https://hyunseob.github.io/droidpod/",
   "icons": [
     {
       "src": "https://hyunseob.github.io/droidpod/assets/droidpod-icon.png",
       "mimeType": "image/png",
-      "sizes": ["512x512"]
+      "sizes": [
+        "512x512"
+      ]
     }
   ],
   "repository": {

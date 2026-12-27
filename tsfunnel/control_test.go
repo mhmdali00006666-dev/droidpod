@@ -251,22 +251,12 @@ func TestRevokeSingleClientLeavesOthersIntact(t *testing.T) {
 		t.Fatalf("unknown client_id: status %d, want 404", status)
 	}
 
-	// Give first an active screen lease so we can verify revoking it frees the screen.
-	rel, _, conflict := app.lease.acquire(rpcCaller{ClientID: first, ClientName: "First"}, "phone_click", screenControl)
-	if conflict != nil {
-		t.Fatalf("acquire for first: %+v", conflict)
-	}
-	rel()
-	if app.lease.snapshot("") == nil {
-		t.Fatal("expected active lease for first")
-	}
-
 	status, out := control(t, ctl, "secret", "POST", "/control/revoke", `{"client_id":"`+first+`"}`)
 	if status != http.StatusOK || out["ok"] != true || out["client_id"] != first || out["revoked_tokens"] != float64(1) {
 		t.Fatalf("revoke first: status %d body %v", status, out)
 	}
 	if snap := app.lease.snapshot(""); snap != nil {
-		t.Errorf("revoked client's lease was not cleared: %+v", snap)
+		t.Errorf("revocation must not create or retain a screen owner: %+v", snap)
 	}
 
 	// First is completely cut off (access, refresh, pending auth code, re-authorize).
@@ -297,19 +287,15 @@ func TestRevokeSingleClientLeavesOthersIntact(t *testing.T) {
 		t.Errorf("client_count after revoking first = %v, want 1", st["client_count"])
 	}
 
-	// Revoking a third client must not clear second's active screen lease.
+	// Revoking a third client must never create or transfer a screen owner.
 	third := registerClient(t, srv, testRedirect)
 	issueToken(t, srv, third)
-	rel2, _, conflict := app.lease.acquire(rpcCaller{ClientID: second, ClientName: "Second"}, "phone_click", screenControl)
-	if conflict != nil {
-		t.Fatalf("acquire for second: %+v", conflict)
-	}
-	rel2()
-	if status, _ := control(t, ctl, "secret", "POST", "/control/revoke", `{"client_id":"`+third+`"}`); status != http.StatusOK {
+	thirdBody, _ := json.Marshal(map[string]string{"client_id": third})
+	if status, _ := control(t, ctl, "secret", "POST", "/control/revoke", string(thirdBody)); status != http.StatusOK {
 		t.Fatalf("revoke third: status %d, want 200", status)
 	}
-	if snap := app.lease.snapshot(second); snap == nil || snap.Mine == nil || !*snap.Mine {
-		t.Errorf("revoking third disturbed second's lease: %+v", snap)
+	if snap := app.lease.snapshot(second); snap != nil {
+		t.Errorf("revoking third left a persistent screen owner: %+v", snap)
 	}
 
 	// Persisted on disk across restart.

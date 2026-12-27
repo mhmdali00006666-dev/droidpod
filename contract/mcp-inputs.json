@@ -1,8 +1,5 @@
 {
   "valid": {
-    "phone_request_control": [
-      {}
-    ],
     "phone_status": [
       {}
     ],
@@ -387,6 +384,86 @@
         "stdin": "",
         "timeout_ms": 15000,
         "approval_id": "approval-001"
+      }
+    ],
+    "agent_core_status": [
+      {}
+    ],
+    "agent_list": [
+      {}
+    ],
+    "agent_tasks": [
+      {},
+      {
+        "limit": 10
+      }
+    ],
+    "agent_screen_plan": [
+      {
+        "goal": "اقرأ إعدادات الهاتف",
+        "tree": {
+          "package": "com.android.settings",
+          "nodes": []
+        }
+      }
+    ],
+    "agent_monitor_latest": [
+      {}
+    ],
+    "agent_monitor_capture": [
+      {}
+    ],
+    "agent_task_create": [
+      {
+        "title": "فحص نص الشاشة",
+        "role": "observer",
+        "kind": "observe",
+        "goal": "اقرأ ملخص الشاشة الحالية",
+        "requiresApproval": false
+      },
+      {
+        "title": "اختبار نقرة",
+        "role": "executor",
+        "kind": "tap",
+        "goal": "اضغط زر الرقم اثنين",
+        "targetText": "٢",
+        "expectedPackage": "com.miui.calculator",
+        "requiresApproval": true
+      }
+    ],
+    "agent_command": [
+      {
+        "role": "planner",
+        "command": "حلل آخر ملاحظة مرئية واقترح تحققاً آمناً",
+        "title": "توجيه المخطط",
+        "kind": "plan",
+        "requiresApproval": true
+      },
+      {
+        "role": "executor",
+        "command": "اضغط زر الرقم اثنين",
+        "kind": "tap",
+        "targetText": "٢",
+        "expectedPackage": "com.miui.calculator"
+      }
+    ],
+    "agent_task_approve": [
+      {
+        "task_id": "123e4567-e89b-12d3-a456-426614174000"
+      }
+    ],
+    "agent_task_cancel": [
+      {
+        "task_id": "123e4567-e89b-12d3-a456-426614174000"
+      }
+    ],
+    "agent_monitor_frame": [
+      {}
+    ],
+    "agent_monitor_events": [
+      {},
+      {
+        "limit": 20
       }
     ]
   },

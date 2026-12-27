@@ -127,12 +127,41 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private volatile long lastUiEventAt;
     private volatile long lastStructuralEventAt;
+    private final Object uiEventMonitor = new Object();
+    private long uiEventRevision;
+    private static final long WAIT_EVENT_FALLBACK_MS = 250;
     // The accessibility thread is the only writer. A window can change
     // and come back between two viewer taps, even with the same package.
     private volatile long ownerLayout;
 
+    private long uiEventRevision() {
+        synchronized (uiEventMonitor) { return uiEventRevision; }
+    }
+
+    private void signalUiEvent() {
+        synchronized (uiEventMonitor) {
+            uiEventRevision++;
+            uiEventMonitor.notifyAll();
+        }
+    }
+
+    private boolean awaitUiEvent(long observedRevision, long timeoutMs) {
+        if (timeoutMs <= 0) return true;
+        synchronized (uiEventMonitor) {
+            if (uiEventRevision != observedRevision) return true;
+            try {
+                TimeUnit.MILLISECONDS.timedWait(uiEventMonitor, timeoutMs);
+                return true;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+    }
+
     private volatile String lastAppPackage = "";
     private volatile AgentOverlay overlay;
+    private volatile AgentMonitorOverlay monitorOverlay;
     volatile BlackScreen blackScreen;
     final ControlScreenHold screenHold = new ControlScreenHold(this);
     private final VolumePause volumePause = new VolumePause();
@@ -258,6 +287,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         BridgeService.accessibilityChanged();
         updateHardwarePause();
         overlay = new AgentOverlay(this);
+        monitorOverlay = new AgentMonitorOverlay(this);
         // Loads the pairing code so it is redacted from the first tree on.
         Prefs.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
@@ -309,6 +339,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if ((type & UI_EVENT_MASK) != 0) {
             long t = SystemClock.uptimeMillis();
             lastUiEventAt = t;
+            signalUiEvent();
             if ((type & STRUCTURAL_EVENT_MASK) != 0 || isStructuralContentChange(type, event)) {
                 lastStructuralEventAt = t;
             }
@@ -380,6 +411,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
             overlay.destroy();
             overlay = null;
         }
+        if (monitorOverlay != null) {
+            monitorOverlay.destroy();
+            monitorOverlay = null;
+        }
     }
 
     // ---------------------------------------------------------------- overlay
@@ -406,6 +441,27 @@ public class PhoneAccessibilityService extends AccessibilityService {
     void hideIndicator() {
         AgentOverlay ov = overlay;
         if (ov != null) ov.hideNow();
+    }
+
+    /** Updates a non-interactive preview tile; it never receives touch or focus. */
+    void updateMonitorPreview(String packageName, String summary, String base64, String capturedAt, boolean visible) {
+        AgentMonitorOverlay preview = monitorOverlay;
+        if (preview != null) preview.update(packageName, summary, base64, capturedAt, visible);
+    }
+
+    void hideMonitorPreview() {
+        AgentMonitorOverlay preview = monitorOverlay;
+        if (preview != null) preview.hideNow();
+    }
+
+    boolean isMonitorPreviewAttached() {
+        AgentMonitorOverlay preview = monitorOverlay;
+        return preview != null && preview.isAttached();
+    }
+
+    String monitorPreviewError() {
+        AgentMonitorOverlay preview = monitorOverlay;
+        return preview == null ? "monitor_overlay_not_initialized" : preview.lastAttachError();
     }
 
     /** The client gave the screen up: the indicator fades and the display may sleep again. */
@@ -501,11 +557,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     /** A click or long click delivered as a node action: press at the node's centre. */
-    private void cursorPressNode(AccessibilityNodeInfo node, boolean longClick) {
+    private void cursorPressNode(AccessibilityNodeInfo node, boolean longClick, SettleMode mode) {
         AgentOverlay ov = overlay;
         if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
-        if (r != null) ov.press(r.centerX(), r.centerY(), longClick ? AgentOverlay.NODE_LONG_HOLD_MS : TAP_MS);
+        if (r != null) ov.press(r.centerX(), r.centerY(),
+                longClick ? AgentOverlay.NODE_LONG_HOLD_MS : tapDurationMs(mode));
     }
 
     private void cursorDrag(int x1, int y1, int x2, int y2, long durationMs) {
@@ -1114,6 +1171,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static boolean isOwnOverlay(AccessibilityWindowInfo w, long deadline) {
         if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return false;
         if (AgentOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) return true;
+        if (AgentMonitorOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) return true;
         if (now() >= deadline) return true;
         return BridgeService.isDroidPodPackage(windowPackage(w));
     }
@@ -3222,17 +3280,23 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     /** How long a dispatched tap, double tap, and long press keep the finger down. */
     private static final long TAP_MS = 80;
+    // Faster taps are reserved for callers that explicitly skip normal settling.
+    private static final long FAST_TAP_MS = 40;
     private static final long OWNER_TAP_MS = 32;
     private static final long LONG_PRESS_MS = 700;
+
+    private static long tapDurationMs(SettleMode mode) {
+        return mode == SettleMode.NORMAL ? TAP_MS : FAST_TAP_MS;
+    }
     private static final long DOUBLE_TAP_STROKE_MS = 60;
     // Android ViewConfiguration.DOUBLE_TAP_MIN_TIME is 40ms and DOUBLE_TAP_TIMEOUT is 300ms.
     private static final long DOUBLE_TAP_GAP_MS = 80;
     private static final long DOUBLE_TAP_TOTAL_MS = DOUBLE_TAP_STROKE_MS * 2 + DOUBLE_TAP_GAP_MS;
 
-    private Gesture tap(int x, int y, boolean longPress) throws BridgeException {
+    private Gesture tap(int x, int y, boolean longPress, SettleMode mode) throws BridgeException {
         Path p = new Path();
         p.moveTo(x, y);
-        return runGesture(p, longPress ? LONG_PRESS_MS : TAP_MS, x, y);
+        return runGesture(p, longPress ? LONG_PRESS_MS : tapDurationMs(mode), x, y);
     }
 
     // The owner touches the rendered display, including the keyboard,
@@ -3519,14 +3583,20 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     public JSONObject takeScreenshotBase64(JSONObject p) throws Exception {
-        Screenshot shot = Screenshot.create(screenContext(), p, lastScreenshotFor(p));
-        JSONObject out = deliver(shot, captureModern(shot, p.optInt("quality", 75), false, null));
-        recordScreenshot(p, shot);
-        return out;
+        synchronized (screenshotCaptureLock) {
+            long wait = nextScreenshotAt - SystemClock.uptimeMillis();
+            if (wait > 0) Thread.sleep(Math.min(wait, 400L));
+            Screenshot shot = Screenshot.create(screenContext(), p, lastScreenshotFor(p));
+            JSONObject out = deliver(shot, captureModern(shot, p.optInt("quality", 75), false, null));
+            recordScreenshot(p, shot);
+            return out;
+        }
     }
 
-    // Android rejects takeScreenshot requests <= 333 ms apart, including
-    // one just before handoff. Only the viewer uses this scheduling hint.
+    // Android rejects takeScreenshot requests <= 333 ms apart. One lock is
+    // shared by direct MCP screenshots and background monitor frames so they
+    // never race each other or trigger an avoidable platform rejection.
+    private final Object screenshotCaptureLock = new Object();
     private volatile long nextScreenshotAt;
 
     long ownerCaptureDelay() {
@@ -3555,7 +3625,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
             checkCurtainWindow(ctx);
         }
         AgentOverlay ov = curtain == null ? overlay : null;
+        AgentMonitorOverlay monitor = monitorOverlay;
         if (ov != null) ov.suppressForScreenshot(true);
+        if (monitor != null) monitor.suppressForScreenshot(true);
         try {
             // Copying, scaling and compressing a full-screen bitmap takes long
             // enough to stall the main thread, which also delivers this
@@ -3598,6 +3670,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
         } finally {
             if (ov != null) ov.suppressForScreenshot(false);
+            if (monitor != null) monitor.suppressForScreenshot(false);
         }
         if (errRef.get() != null) {
             throw errRef.get();
@@ -3716,8 +3789,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 requireCompleted(doubleTap(tx, ty));
                 out.put("method", "gesture_double_tap_xy");
             } else {
-                cursorPress(tx, ty, longClick ? LONG_PRESS_MS : TAP_MS);
-                requireCompleted(tap(tx, ty, longClick));
+                cursorPress(tx, ty, longClick ? LONG_PRESS_MS : tapDurationMs(settleMode));
+                requireCompleted(tap(tx, ty, longClick, settleMode));
                 out.put("method", "gesture_xy");
             }
             out.put("outcome", BridgeException.SENT);
@@ -3767,7 +3840,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         aimCursorAt(target, false, waitCursor(settleMode));
         long at = now();
         if (!preferGesture && actionable != null) {
-            cursorPressNode(target, longClick);
+            cursorPressNode(target, longClick, settleMode);
             InputPauseGuard.beforeInput(this);
             boolean ok = actionable.performAction(longClick
                     ? AccessibilityNodeInfo.ACTION_LONG_CLICK
@@ -3797,8 +3870,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
             int cx = r.centerX();
             int cy = r.centerY();
             rejectIfCovered(cx, cy, target.getWindowId(), false);
-            cursorPress(cx, cy, longClick ? LONG_PRESS_MS : TAP_MS);
-            requireCompleted(tap(cx, cy, longClick));
+            cursorPress(cx, cy, longClick ? LONG_PRESS_MS : tapDurationMs(settleMode));
+            requireCompleted(tap(cx, cy, longClick, settleMode));
             out.put("outcome", BridgeException.SENT);
             out.put("method", preferGesture ? "gesture_web" : "gesture_bounds_fallback");
             out.put("x", cx);
@@ -3807,7 +3880,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             return out;
         }
         if (preferGesture && actionable != null) {
-            cursorPressNode(target, longClick);
+            cursorPressNode(target, longClick, settleMode);
             at = now();
             InputPauseGuard.beforeInput(this);
             boolean ok = actionable.performAction(longClick
@@ -6297,33 +6370,27 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean matched = false;
         Scan hit = null;
         while (true) {
+            long seen = uiEventRevision();
             refreshCache();
-            // A wait can outlast the app it started in; matching text inside a
-            // protected app would leak its screen one guess at a time.
             guardScreen(false);
             AccessibilityNodeInfo root = getActiveRoot();
             boolean ok = true;
-            Scan s = null;
+            Scan scanResult = null;
             if (pkg != null && !pkg.equals(foregroundPackage())) ok = false;
             if (ok && sel != null) {
-                long scanLimit = timeout == 0
-                        ? now() + CAPTURE_BUDGET_MS
+                long scanLimit = timeout == 0 ? now() + CAPTURE_BUDGET_MS
                         : Math.min(now() + CAPTURE_BUDGET_MS, Math.max(now() + 1, end));
-                s = selectorScan(root, sel, exact, fieldsCount, scanLimit);
-                if (s.match == null) ok = false;
+                scanResult = selectorScan(root, sel, exact, fieldsCount, scanLimit);
+                if (scanResult.match == null) ok = false;
             } else if (ok && text != null) {
-                s = scan(root, text, exact);
-                if (s.match == null) ok = false;
+                scanResult = scan(root, text, exact);
+                if (scanResult.match == null) ok = false;
             }
             if (ok && textGone != null && scan(root, textGone, exact).match != null) ok = false;
-            if (ok) {
-                matched = true;
-                hit = s;
-                break;
-            }
-            if (now() >= end) break;
-            long pollMs = (now() - start) < 800 ? 80 : 150;
-            sleep(Math.min(pollMs, Math.max(1, end - now())));
+            if (ok) { matched = true; hit = scanResult; break; }
+            long remaining = end - now();
+            if (remaining <= 0) break;
+            if (!awaitUiEvent(seen, Math.min(WAIT_EVENT_FALLBACK_MS, remaining))) break;
         }
 
         JSONObject out = new JSONObject();
@@ -6335,13 +6402,32 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (wantSettle) {
             steadyScreen(settleMode, deadline);
         }
-        if (returnTree) {
-            out.put("screen", capture(p, deadline).screen);
-        } else if (hit != null) {
-            capture(p, deadline);
-        }
-        if (hit != null && hit.match != null && hit.match.refresh()) {
-            out.put("match", matchJson(hit.match, hit.matched));
+        if (returnTree) out.put("screen", capture(p, deadline).screen);
+        if (hit != null && hit.match != null) {
+            // Recheck the condition on the current active root. A recycled list
+            // row may keep the same AccessibilityNodeInfo while showing new text.
+            guardScreen(false, deadline);
+            AccessibilityNodeInfo active = getActiveRoot(deadline);
+            boolean live = active != null;
+            if (live && pkg != null && !pkg.equals(foregroundPackage())) live = false;
+            Scan verified = null;
+            if (live && sel != null) {
+                verified = selectorScan(active, sel, exact, fieldsCount,
+                        Math.min(now() + CAPTURE_BUDGET_MS, deadline));
+                live = verified.match != null;
+            } else if (live && text != null) {
+                verified = scan(active, text, exact);
+                live = verified.match != null;
+            }
+            if (live && textGone != null && scan(active, textGone, exact).match != null) live = false;
+            if (live && verified != null && verified.match != null
+                    && verified.match.refresh() && verified.match.isVisibleToUser()) {
+                out.put("match", matchJson(verified.match, verified.matched));
+            } else {
+                out.put("matched", false);
+                out.put("budget_exhausted", true);
+                out.put("match_stale", true);
+            }
         }
         return out;
     }

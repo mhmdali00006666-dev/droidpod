@@ -4,16 +4,7 @@
   "result": {
     "tools": [
       {
-        "description": "Ask the owner to take control for a manual step. The URL alone grants no access. Share the URL with the owner and stop operating. Control may return automatically after five idle minutes. Check phone_status and wait while owner_control is true or take_control is pending. Then verify the manual step on a fresh screen.",
-        "inputSchema": {
-          "additionalProperties": false,
-          "properties": {},
-          "type": "object"
-        },
-        "name": "phone_request_control"
-      },
-      {
-        "description": "During Take Control, only owner_control is reported. Otherwise phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/last_actions). Check last_actions after `unknown` before retrying. If reconnection keeps failing, ask the user to open Settings → Network → Connection diagnostics in DroidPod before restarting. Suggest “Check Public Funnel” if available. They can review the report, tap “Copy diagnostics” and paste what they choose.",
+        "description": "Phone and service state (screen/lock/IME/foreground/windows/issues/guard/scripts/last_actions); screen_ownership is always disabled. Check last_actions after `unknown` before retrying. If reconnection keeps failing, ask the user to open Settings → Network → Connection diagnostics in DroidPod before restarting. Suggest “Check Public Funnel” if available. They can review the report, tap “Copy diagnostics” and paste what they choose.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {},
@@ -22,7 +13,7 @@
         "name": "phone_status"
       },
       {
-        "description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id with boolean enabled and checked when checkable, folding row labels). Rarely needed right after an input tool.",
+        "description": "Read-only current screen tree; no owner lock is created. Passwords are hidden; JSON returns nodes[].node_id with enabled and checked flags.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -59,7 +50,7 @@
         "name": "phone_get_tree"
       },
       {
-        "description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). Each capture also returns a short-lived file_id for phone_files.",
+        "description": "One read-only JPEG observation; does not acquire a screen owner lock. Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). Each capture also returns a short-lived file_id for phone_files.",
         "inputSchema": {
           "additionalProperties": false,
           "if": {
@@ -978,7 +969,7 @@
         "name": "phone_clipboard"
       },
       {
-        "description": "Transfer files between the agent and the phone (needs phone:control, no screen lease). Actions: \"copy\" saves a client-bound file_id (from phone_screenshot, return_screenshot, or POST /files) to \"gallery\" (Pictures/DroidPod, JPEG/PNG/WebP) or \"downloads\" (Download/DroidPod, images/PDF/TXT/CSV); \"write\" saves an inline Base64 file (<= 700 KiB) with unique operation_id for idempotent retries (never overwrites; upload larger files up to 8 MiB via POST /files then copy); \"list\" lists owner-confirmed Android Share Inbox files (location:\"inbox\") or this client's active handles (location:\"handles\"); \"get\" fetches an inbox file or caller handle (inline Base64 <= 700 KiB, or encoding:\"metadata\" + GET /files/{id} for larger files).",
+        "description": "Transfer files between the agent and the phone (needs phone:control; does not reserve or own the screen). Actions: \"copy\" saves a client-bound file_id (from phone_screenshot, return_screenshot, or POST /files) to \"gallery\" (Pictures/DroidPod, JPEG/PNG/WebP) or \"downloads\" (Download/DroidPod, images/PDF/TXT/CSV); \"write\" saves an inline Base64 file (<= 700 KiB) with unique operation_id for idempotent retries (never overwrites; upload larger files up to 8 MiB via POST /files then copy); \"list\" lists owner-confirmed Android Share Inbox files (location:\"inbox\") or this client's active handles (location:\"handles\"); \"get\" fetches an inbox file or caller handle (inline Base64 <= 700 KiB, or encoding:\"metadata\" + GET /files/{id} for larger files).",
         "inputSchema": {
           "additionalProperties": false,
           "if": {
@@ -3077,7 +3068,7 @@
         "name": "phone_open_url"
       },
       {
-        "description": "Give up the phone screen when the task is done, so another connected client can use it at once instead of after 30 s without a call. Not needed between steps.",
+        "description": "Compatibility no-op: persistent screen ownership is disabled. No screen owner is created or released.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {},
@@ -3109,7 +3100,7 @@
         "name": "phone_notifications"
       },
       {
-        "description": "Send one authorized notification button without opening the shade. May open an app. Requires phone:control, the screen lease, accessibility and an unlocked, lit screen. sent means dispatched, not app success. On stale keys re-read and verify. On unknown check last_actions and app state before any new action.",
+        "description": "Send one authorized notification button without opening the shade. May open an app. Requires phone:control, accessibility and an unlocked, lit screen. It is an individual request and never reserves the screen. sent means dispatched, not app success. On stale keys re-read and verify. On unknown check last_actions and app state before any new action.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3440,7 +3431,7 @@
         "name": "phone_update"
       },
       {
-        "description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, notificationAction, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, owner stop, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). On approval_url, share link and retry with approval_id. Use plain JS options. Stop if a target value is undefined.",
+        "description": "Run synchronous JS (ES5.1+, no async). Globals include phone screen helpers and agentCore: status(), tasks({limit}), latest(), events({limit}), plan(goal), createTask(spec), command(spec), approve(taskId), cancel(taskId). Agent Core API calls use the private local session. Tap tasks require role=executor, kind=tap, exact targetText, expectedPackage and requiresApproval=true; createTask leaves them awaiting approval, then approve(taskId) queues exactly one tap. The executor never owns the screen, types, scrolls or chains taps. Scripts still follow the phone's script approval policy. On unknown task API outcome, check agentCore.tasks() before retrying. Non-fatal errors throw catchable Error; timeout, pause and access revocation abort immediately.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3668,6 +3659,271 @@
           "type": "object"
         },
         "name": "phone_scripts"
+      },
+      {
+        "description": "Read Agent Core status through the direct local MCP bridge. No Termux shell call is made; reports service mode, role counts, task counts and worker configuration.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "agent_core_status"
+      },
+      {
+        "description": "List the logical Agent Core roles and their responsibilities through the direct MCP bridge.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "agent_list"
+      },
+      {
+        "description": "Read recent Agent Core task summaries. Task payloads, credentials and private screen contents are not returned.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "default": 30,
+              "description": "Maximum number of recent task summaries.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "agent_tasks"
+      },
+      {
+        "description": "Ask Agent Core's local Planner to assess a fresh phone_get_tree result and select one safe next action. Planning only: it never clicks or executes. Supply the latest tree.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "goal": {
+              "description": "Clear task goal, 6–600 characters.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            },
+            "tree": {
+              "additionalProperties": true,
+              "description": "Optional fresh screen tree; omitted uses the latest text-first monitor observation.",
+              "type": "object"
+            }
+          },
+          "required": [
+            "goal"
+          ],
+          "type": "object"
+        },
+        "name": "agent_screen_plan"
+      },
+      {
+        "description": "Read the latest text-first, read-only Android accessibility observation. It never acquires screen ownership. Private apps are excluded.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "agent_monitor_latest"
+      },
+      {
+        "description": "Return the newest JPEG frame already captured by the background monitor. This is a cached read: it does not trigger a new screenshot, acquire screen ownership, or interrupt the foreground app.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "agent_monitor_frame"
+      },
+      {
+        "description": "Read recent monitor events such as foreground app changes, visible content changes and frame updates. Only non-private app observations are recorded.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "default": 30,
+              "description": "Maximum number of monitor events.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "agent_monitor_events"
+      },
+      {
+        "description": "Request one optional JPEG observation from the Android-native monitor. It does not acquire ownership or interrupt the foreground app; images are separate from routine text monitoring.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "agent_monitor_capture"
+      },
+      {
+        "description": "Create an Agent Core observation, check, plan, or one-step tap task. A tap is restricted to one exact clickable label in the named foreground package, requires role=executor and requiresApproval=true, and cannot own or reserve the screen.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "expectedPackage": {
+              "description": "Exact foreground Android package expected at execution time; required only for tap.",
+              "maxLength": 160,
+              "minLength": 3,
+              "type": "string"
+            },
+            "goal": {
+              "description": "Task goal, 6–600 characters.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "observe",
+                "check",
+                "plan",
+                "tap"
+              ],
+              "type": "string"
+            },
+            "requiresApproval": {
+              "description": "Tap tasks are rejected unless this is true.",
+              "type": "boolean"
+            },
+            "role": {
+              "enum": [
+                "observer",
+                "planner",
+                "executor",
+                "verifier",
+                "recovery"
+              ],
+              "type": "string"
+            },
+            "targetText": {
+              "description": "Exact visible text of one enabled clickable element; required only for tap.",
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": {
+              "description": "Task title, 1–160 characters.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "role",
+            "kind",
+            "goal"
+          ],
+          "type": "object"
+        },
+        "name": "agent_task_create"
+      },
+      {
+        "description": "Send a command to one Agent Core role. Commands await approval by default. To request an input action, explicitly use kind=tap, role=executor, targetText and expectedPackage; tap requires approval and is exactly one click.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "description": "Instruction, 6–600 characters.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            },
+            "expectedPackage": {
+              "description": "Expected foreground package; required for tap.",
+              "maxLength": 160,
+              "minLength": 3,
+              "type": "string"
+            },
+            "kind": {
+              "description": "Task operation",
+              "enum": [
+                "observe",
+                "check",
+                "plan",
+                "tap"
+              ],
+              "type": "string"
+            },
+            "requiresApproval": {
+              "description": "Tap tasks must explicitly require approval; other commands default to approval.",
+              "type": "boolean"
+            },
+            "role": {
+              "enum": [
+                "observer",
+                "planner",
+                "executor",
+                "verifier",
+                "recovery"
+              ],
+              "type": "string"
+            },
+            "targetText": {
+              "description": "Exact clickable label; required for tap.",
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "command"
+          ],
+          "type": "object"
+        },
+        "name": "agent_command"
+      },
+      {
+        "description": "Approve one Agent Core task that is waiting for approval. Approval releases an observation/check/plan task or exactly one approved exact-text tap in the expected app.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "description": "Task UUID from agent_tasks.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            }
+          },
+          "required": [
+            "task_id"
+          ],
+          "type": "object"
+        },
+        "name": "agent_task_approve"
+      },
+      {
+        "description": "Cancel one queued or active Agent Core task; a dispatched tap is never replayed after interruption.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "description": "Task UUID from agent_tasks.",
+              "minLength": 1,
+              "pattern": "[^\\x00-\\x20\\x85   -‍\u2028\u2029  ⁠　﻿]",
+              "type": "string"
+            }
+          },
+          "required": [
+            "task_id"
+          ],
+          "type": "object"
+        },
+        "name": "agent_task_cancel"
       }
     ]
   }

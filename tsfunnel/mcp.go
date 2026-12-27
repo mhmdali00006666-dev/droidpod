@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const serverVersion = "0.15.1"
+const serverVersion = "0.15.10"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
@@ -43,6 +43,9 @@ func errorResult(id any, mutating bool, err error) map[string]any {
 }
 
 func leaseBusyResult(id any, mutating bool, c *leaseConflict) map[string]any {
+	if c != nil && c.Disabled {
+		return errorResult(id, mutating, &phoneError{outcomeNotSent, "screen_ownership_disabled", "Persistent screen ownership is disabled."})
+	}
 	m := map[string]any{
 		"error_code":     "busy",
 		"error":          formatConflictMessage(c),
@@ -62,52 +65,13 @@ func leaseBusyResult(id any, mutating bool, c *leaseConflict) map[string]any {
 // releaseBudget is how long phone_release waits for the phone to answer.
 const releaseBudget = 3 * time.Second
 
-// handleRelease gives up the caller's screen lease before it expires, so
-// another client can start at once. The phone has to agree: an input goes on
-// there when its client hangs up, and the next client must not meet it. When
-// the phone does not answer, the lease ends by itself as before.
+// handleRelease is a compatibility no-op. Persistent screen ownership is disabled.
 func (a *App) handleRelease(ctx context.Context, id any, caller rpcCaller) map[string]any {
-	notReleased := func(reason string) map[string]any {
-		return textResult(id, marshalResult(map[string]any{"released": false, "reason": reason}), false)
-	}
-	if a.lease == nil {
-		return notReleased(releaseNotHeld)
-	}
-	finish, reason := a.lease.beginRelease(caller.ClientID, "phone_release")
-	if finish == nil {
-		return notReleased(reason)
-	}
-	res, err := a.releaseOnPhone(ctx, caller)
-	if err != nil {
-		finish(false)
-		return errorResult(id, false, err)
-	}
-	var answer struct {
-		Released  bool   `json:"released"`
-		ErrorCode string `json:"error_code"`
-	}
-	_ = json.Unmarshal(res, &answer)
-	if finish(answer.Released) {
-		return textResult(id, marshalResult(map[string]any{"released": true}), false)
-	}
-	if !answer.Released && answer.ErrorCode != "busy" {
-		text, isError := renderToolResult(res)
-		return textResult(id, text, isError)
-	}
-	return notReleased(releaseInFlight)
-}
-
-func (a *App) releaseOnPhone(ctx context.Context, caller rpcCaller) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(ctx, releaseBudget)
-	defer cancel()
-	return a.callPhoneRPCBudget(ctx, "release", nil, caller, 0, releaseBudget.Milliseconds())
-}
-
-func injectScreenLease(raw json.RawMessage, snap *leaseSnapshot) json.RawMessage {
-	if snap == nil {
-		return raw
-	}
-	return injectField(raw, "screen_lease", snap)
+	return textResult(id, marshalResult(map[string]any{
+		"released":         false,
+		"reason":           "screen_ownership_disabled",
+		"screen_ownership": "disabled",
+	}), false)
 }
 
 // injectField adds one top-level field to a JSON object result.
@@ -285,19 +249,13 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		if !hasCaller {
 			caller = rpcCaller{}
 		}
-		if a.take.blocked() || ctx.Value(takeDeniedKey{}) != nil {
-			if name == "phone_status" {
-				return textResult(id, marshalResult(map[string]any{"owner_control": true, "message": takeActive}), false)
-			}
-			return ownerBusy(id, spec.mutating)
-		}
-		if name == "phone_request_control" {
-			if err := validateToolArgsErr(name, args); err != nil {
-				return errorResult(id, true, err)
-			}
-			return a.requestTake(id, caller)
-		}
 		if spec.local {
+			if strings.HasPrefix(name, "agent_") {
+				if err := validateToolArgsErr(name, args); err != nil {
+					return errorResult(id, spec.mutating, err)
+				}
+				return a.handleAgentCoreTool(ctx, id, name, args)
+			}
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)
 		}
 		if err := validateToolArgsErr(name, args); err != nil {
@@ -306,16 +264,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		if name == "phone_release" {
 			return a.handleRelease(ctx, id, caller)
 		}
+		// No MCP operation acquires a screen lease. Android serializes individual
+		// explicit input calls internally; Agent Core only uses read-only tools.
 		var leaseTTLMs int64
-		if a.lease != nil && hasCaller && spec.screen != screenNone {
-			release, ttl, conflict := a.lease.acquire(caller, name, spec.screen)
-			if conflict != nil {
-				log.Printf("[MCP] tools/call %s rejected: busy (client=%s, owner=%s)", name, caller.ClientID, conflict.OwnerID)
-				return leaseBusyResult(id, spec.mutating, conflict)
-			}
-			leaseTTLMs = ttl.Milliseconds()
-			defer release()
-		}
 		supportsReturnShot := name == "phone_click" || name == "phone_drag" || name == "phone_pinch"
 		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs)
 		if err != nil {
@@ -325,14 +276,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			noteScreenError(ctx, res)
 		}
 		if name == "phone_status" {
-			if hasCaller && a.take.waitingForOwner(caller.ClientID, a.now()) {
-				res = injectField(res, "take_control", "pending")
-			}
-			if a.lease != nil {
-				if snap := a.lease.snapshot(caller.ClientID); snap != nil {
-					res = injectScreenLease(res, snap)
-				}
-			}
+			res = injectField(res, "screen_ownership", "disabled")
 			res = injectField(res, "scripts", a.scriptsStatus())
 			res = injectField(res, "resources", mcpResourceURIs())
 		}
@@ -399,8 +343,8 @@ func screenshotContent(raw json.RawMessage) (image, meta map[string]any) {
 	return image, meta
 }
 
-// The caller still holds the action's screen lease. A separate read uses the
-// standard pixel guards and cannot turn a delivered input into a failed input.
+// The individual input request has completed. A separate read uses the standard
+// pixel guards and cannot turn a delivered input into a failed input. No lease exists.
 func (a *App) actionWithScreenshot(ctx context.Context, id any, toolName string, actionRes json.RawMessage, caller rpcCaller, ttl int64) map[string]any {
 	var result map[string]any
 	if json.Unmarshal(actionRes, &result) != nil || result["outcome"] != outcomeSent || result["error_code"] != nil {

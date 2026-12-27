@@ -260,12 +260,9 @@ func (a *App) setTakeBlockedLocked(block bool) error {
 
 func (a *App) finishTakeLocked() string {
 	t := &a.take
+	// Take Control routes are permanently disabled. Returning from a legacy
+	// internal state must never recreate a lease for the previous client.
 	a.lease.clear()
-	// Give the original client its normal short lease, never new grants.
-	if t.client.ClientID != "" {
-		finish, _, _ := a.lease.acquire(t.client, "", screenControl)
-		finish()
-	}
 	if a.setTakeBlockedLocked(false) != nil {
 		return "save_failed"
 	}

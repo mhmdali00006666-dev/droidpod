@@ -491,7 +491,7 @@ func (s *scriptRun) canExposeScreen() bool {
 
 // failureScreen is the screen a failed script ended on, as compact text:
 // the screen the failing step's own result carried, or else one read taken
-// now, while the script still holds the screen lease. It is "" when the
+// now, without acquiring or retaining screen ownership. It is "" when the
 // script was stopped, the phone is paused, access was revoked, scripting
 // was switched off, no time is left, or the read itself was refused (a
 // protected app, DroidPod's own screen, a locked phone).
@@ -879,11 +879,7 @@ func (s *scriptRun) install() error {
 
 	fns := map[string]func(goja.FunctionCall) goja.Value{
 		"status": phone("status", "status", false, firstObj("status", false), func(res map[string]any) goja.Value {
-			if s.a.lease != nil {
-				if snap := s.a.lease.snapshot(s.opts.Caller.ClientID); snap != nil {
-					res["screen_lease"] = snap.toMap()
-				}
-			}
+			res["screen_ownership"] = "disabled"
 			res["scripts"] = s.a.scriptsStatus()
 			res["resources"] = mcpResourceURIs()
 			return vm.ToValue(res)
@@ -1003,14 +999,24 @@ func (s *scriptRun) install() error {
 		"replyNotification":  phone("replyNotification", "reply_notification", true, firstObj("replyNotification", true), nil),
 		"readList":           phone("readList", "read_list", true, firstObj("readList", true), nil),
 		"termuxRun": func(call goja.FunctionCall) goja.Value {
-			if !s.preflight("termuxRun", true) { return goja.Undefined() }
-			if len(call.Arguments) < 1 || len(call.Arguments) > 2 { s.throw("termuxRun", "invalid_args", outcomeNotSent, "expected a command string and optional options object.", nil) }
+			if !s.preflight("termuxRun", true) {
+				return goja.Undefined()
+			}
+			if len(call.Arguments) < 1 || len(call.Arguments) > 2 {
+				s.throw("termuxRun", "invalid_args", outcomeNotSent, "expected a command string and optional options object.", nil)
+			}
 			cmd, ok := call.Argument(0).Export().(string)
-			if !ok || strings.TrimSpace(cmd) == "" { s.throw("termuxRun", "invalid_args", outcomeNotSent, "command must be a non-empty string.", nil) }
+			if !ok || strings.TrimSpace(cmd) == "" {
+				s.throw("termuxRun", "invalid_args", outcomeNotSent, "command must be a non-empty string.", nil)
+			}
 			params := map[string]any{"command": cmd}
-			if len(call.Arguments) == 2 { mergeInto(params, s.objArg("termuxRun", true, call.Argument(1))) }
+			if len(call.Arguments) == 2 {
+				mergeInto(params, s.objArg("termuxRun", true, call.Argument(1)))
+			}
 			res := s.call("termuxRun", "termux_run_command", true, params)
-			if res == nil { return goja.Undefined() }
+			if res == nil {
+				return goja.Undefined()
+			}
 			return vm.ToValue(res)
 		},
 		// readField runs in JS. Give it only checked own data properties,
@@ -1039,6 +1045,192 @@ func (s *scriptRun) install() error {
 			return err
 		}
 	}
+	// agentCore exposes the native task/supervision API to ChatGPT through
+	// the existing phone_script MCP tool. It uses the per-launch local secret
+	// from the supervised tsfunnel process; no Termux command or public route
+	// is involved. Tap tasks still require their own explicit approval.
+	agentCore := vm.NewObject()
+	agentRPC := func(name, method, endpoint string, mutating bool, payload any) goja.Value {
+		if !s.preflight("agentCore."+name, mutating) {
+			return goja.Undefined()
+		}
+		s.calls++
+		s.lastCall = "agentCore." + name
+		if mutating {
+			s.mutating++
+		}
+		raw, callErr := agentCoreMCPCall(s.ctx, method, endpoint, payload)
+		if callErr != nil {
+			outcome := ""
+			code := "agent_core_unavailable"
+			var apiErr *agentCoreHTTPError
+			if errors.As(callErr, &apiErr) {
+				outcome = apiErr.Outcome()
+				code = apiErr.Code
+				if code == "" {
+					code = "agent_core_rejected"
+				}
+			} else if mutating {
+				outcome = outcomeUnknown
+				s.uncertain = true
+			}
+			s.throw("agentCore."+name, code, outcome,
+				callErr.Error()+" Check agentCore.tasks() before retrying.", nil)
+			return goja.Undefined()
+		}
+		var result map[string]any
+		if err := json.Unmarshal(raw, &result); err != nil || result == nil {
+			outcome := ""
+			if mutating {
+				outcome = outcomeUnknown
+				s.uncertain = true
+			}
+			s.throw("agentCore."+name, "bridge_bad_response", outcome,
+				"Agent Core returned invalid JSON; inspect task state before retrying.", nil)
+			return goja.Undefined()
+		}
+		if result["ok"] == false {
+			code, _ := result["error"].(string)
+			if code == "" {
+				code = "agent_core_rejected"
+			}
+			outcome := ""
+			if mutating {
+				outcome = outcomeNotSent
+			}
+			s.throw("agentCore."+name, "agent_core_rejected", outcome, code, result)
+			return goja.Undefined()
+		}
+		delete(result, "ok")
+		return vm.ToValue(result)
+	}
+	setAgent := func(name string, fn func(goja.FunctionCall) goja.Value) error {
+		return agentCore.Set(name, fn)
+	}
+	if err := setAgent("status", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) != 0 {
+			s.throw("agentCore.status", "invalid_args", "", "status() takes no arguments.", nil)
+		}
+		return agentRPC("status", "GET", "/v1/status", false, nil)
+	}); err != nil {
+		return err
+	}
+	if err := setAgent("tasks", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) > 1 {
+			s.throw("agentCore.tasks", "invalid_args", "", "tasks() accepts one options object.", nil)
+		}
+		limit := 30
+		if len(call.Arguments) == 1 && !goja.IsUndefined(call.Argument(0)) {
+			opts := s.objArg("agentCore.tasks", false, call.Argument(0))
+			for k := range opts {
+				if k != "limit" {
+					s.throw("agentCore.tasks", "invalid_args", "", "unknown option "+k, nil)
+				}
+			}
+			if n, ok := asFloat64(opts["limit"]); ok {
+				if n < 1 || n > 100 || n != math.Trunc(n) {
+					s.throw("agentCore.tasks", "invalid_args", "", "limit must be an integer from 1 to 100.", nil)
+				}
+				limit = int(n)
+			} else if opts["limit"] != nil {
+				s.throw("agentCore.tasks", "invalid_args", "", "limit must be an integer.", nil)
+			}
+		}
+		return agentRPC("tasks", "GET", fmt.Sprintf("/v1/tasks?limit=%d", limit), false, nil)
+	}); err != nil {
+		return err
+	}
+	if err := setAgent("latest", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) != 0 {
+			s.throw("agentCore.latest", "invalid_args", "", "latest() takes no arguments.", nil)
+		}
+		return agentRPC("latest", "GET", "/v1/monitor/latest", false, nil)
+	}); err != nil {
+		return err
+	}
+	if err := setAgent("events", func(call goja.FunctionCall) goja.Value {
+		limit := 30
+		if len(call.Arguments) > 1 {
+			s.throw("agentCore.events", "invalid_args", "", "events() accepts one options object.", nil)
+		}
+		if len(call.Arguments) == 1 && !goja.IsUndefined(call.Argument(0)) {
+			opts := s.objArg("agentCore.events", false, call.Argument(0))
+			for k := range opts {
+				if k != "limit" {
+					s.throw("agentCore.events", "invalid_args", "", "unknown option "+k, nil)
+				}
+			}
+			if n, ok := asFloat64(opts["limit"]); ok {
+				if n < 1 || n > 100 || n != math.Trunc(n) {
+					s.throw("agentCore.events", "invalid_args", "", "limit must be an integer from 1 to 100.", nil)
+				}
+				limit = int(n)
+			} else if opts["limit"] != nil {
+				s.throw("agentCore.events", "invalid_args", "", "limit must be an integer.", nil)
+			}
+		}
+		return agentRPC("events", "GET", fmt.Sprintf("/v1/monitor/events?limit=%d", limit), false, nil)
+	}); err != nil {
+		return err
+	}
+	if err := setAgent("plan", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) < 1 || len(call.Arguments) > 2 {
+			s.throw("agentCore.plan", "invalid_args", "", "plan(goal, optionalTree) expected.", nil)
+		}
+		goal, ok := call.Argument(0).Export().(string)
+		if !ok || len(strings.TrimSpace(goal)) < 6 || len(goal) > 600 {
+			s.throw("agentCore.plan", "invalid_args", "", "goal must be 6 to 600 characters.", nil)
+		}
+		body := map[string]any{"goal": goal}
+		if len(call.Arguments) == 2 && !goja.IsUndefined(call.Argument(1)) {
+			opts := s.objArg("agentCore.plan", false, call.Argument(1))
+			if len(opts) > 0 {
+				body["tree"] = opts
+			}
+		}
+		return agentRPC("plan", "POST", "/v1/screen-plan", false, body)
+	}); err != nil {
+		return err
+	}
+	if err := setAgent("createTask", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) != 1 {
+			s.throw("agentCore.createTask", "invalid_args", outcomeNotSent, "createTask(spec) expects one object.", nil)
+		}
+		spec := s.objArg("agentCore.createTask", true, call.Argument(0))
+		return agentRPC("createTask", "POST", "/v1/tasks", true, spec)
+	}); err != nil {
+		return err
+	}
+	if err := setAgent("command", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) != 1 {
+			s.throw("agentCore.command", "invalid_args", outcomeNotSent, "command(spec) expects one object.", nil)
+		}
+		spec := s.objArg("agentCore.command", true, call.Argument(0))
+		return agentRPC("command", "POST", "/v1/commands", true, spec)
+	}); err != nil {
+		return err
+	}
+	taskOperation := func(name, suffix string) func(goja.FunctionCall) goja.Value {
+		return func(call goja.FunctionCall) goja.Value {
+			if len(call.Arguments) != 1 {
+				s.throw("agentCore."+name, "invalid_args", outcomeNotSent, name+"(taskId) expects one string.", nil)
+			}
+			id, ok := call.Argument(0).Export().(string)
+			if !ok || !validAgentTaskID(id) {
+				s.throw("agentCore."+name, "invalid_args", outcomeNotSent, "taskId must be a task UUID returned by agentCore.tasks().", nil)
+			}
+			return agentRPC(name, "POST", "/v1/tasks/"+id+"/"+suffix, true, map[string]any{})
+		}
+	}
+	if err := setAgent("approve", taskOperation("approve", "approve")); err != nil {
+		return err
+	}
+	if err := setAgent("cancel", taskOperation("cancel", "cancel")); err != nil {
+		return err
+	}
+	if err := vm.Set("agentCore", agentCore); err != nil {
+		return err
+	}
 	// args is a frozen copy: the script can read it but changes nothing.
 	argsJSON, err := json.Marshal(s.opts.Args)
 	if err != nil || s.opts.Args == nil {
@@ -1063,6 +1255,7 @@ const scriptPrelude = `
   }
   g.args = deepFreeze(JSON.parse(g.__argsJSON));
   delete g.__argsJSON;
+  if (g.agentCore) Object.freeze(g.agentCore);
   var log = g.log;
   g.console = Object.freeze({ log: log, info: log, warn: log, error: log, debug: log });
   var readFieldOptions = g.__readFieldOptions;
@@ -1126,6 +1319,52 @@ const scriptPrelude = `
       return mm.length > 1 && mm[1] !== undefined ? mm[1] : mm[0];
     }
     return v;
+  };
+  // One safe transition: a unique selector click followed by a bounded
+  // check for an expected next-screen label. No image is requested.
+  g.transition = function (target, expectedText, opts) {
+    if (arguments.length < 2 || arguments.length > 3 ||
+        typeof expectedText !== 'string' || !expectedText.trim()) {
+      var bad = new Error('transition: provide a target and nonblank expectedText');
+      bad.code = 'invalid_args'; bad.call = 'transition'; throw bad;
+    }
+    opts = opts === undefined ? {} : opts;
+    if (!opts || typeof opts !== 'object' || Array.isArray(opts)) {
+      var badOpts = new Error('transition: options must be an object');
+      badOpts.code = 'invalid_args'; badOpts.call = 'transition'; throw badOpts;
+    }
+    var allowed = ['timeout_ms', 'package', 'from_text', 'exact'];
+    Object.keys(opts).forEach(function (key) {
+      if (allowed.indexOf(key) < 0) {
+        var unknown = new Error('transition: unknown option ' + key);
+        unknown.code = 'invalid_args'; unknown.call = 'transition'; throw unknown;
+      }
+    });
+    if (opts.timeout_ms !== undefined &&
+        (typeof opts.timeout_ms !== 'number' || opts.timeout_ms < 0 ||
+         opts.timeout_ms > 10000 || Math.floor(opts.timeout_ms) !== opts.timeout_ms)) {
+      var badTimeout = new Error('transition: timeout_ms must be an integer from 0 to 10000');
+      badTimeout.code = 'invalid_args'; badTimeout.call = 'transition'; throw badTimeout;
+    }
+    ['package', 'from_text'].forEach(function (key) {
+      if (opts[key] !== undefined &&
+          (typeof opts[key] !== 'string' || !opts[key].trim())) {
+        var badValue = new Error('transition: ' + key + ' must be nonblank text');
+        badValue.code = 'invalid_args'; badValue.call = 'transition'; throw badValue;
+      }
+    });
+    if (opts.exact !== undefined && typeof opts.exact !== 'boolean') {
+      var badExact = new Error('transition: exact must be boolean');
+      badExact.code = 'invalid_args'; badExact.call = 'transition'; throw badExact;
+    }
+    var action = g.click(target, {return_tree:false, settle:'none'});
+    var condition = {return_tree:false, settle:'none',
+      timeout_ms:opts.timeout_ms === undefined ? 3000 : opts.timeout_ms};
+    if (opts.package !== undefined) condition.package = opts.package;
+    if (opts.from_text !== undefined) condition.text_gone = opts.from_text;
+    if (opts.exact !== undefined) condition.exact = opts.exact;
+    var state = g.wait({text:expectedText}, condition);
+    return {action:action, expected_text:expectedText, match:state.match, waited_ms:state.waited_ms};
   };
 })(this);
 `

@@ -511,9 +511,9 @@ func TestOneTimeApprovalIsBoundToArgs(t *testing.T) {
 	}
 }
 
-// A busy screen neither uses a one-time approval nor counts a run.
-func TestBusyLeaseKeepsApprovalAndRunCount(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
+// One-time approval is consumed normally; screen ownership is not involved.
+func TestApprovalAndRunCountWithoutScreenOwnership(t *testing.T) {
+	app, b := newScriptApp(t, nil)
 	srv := ownerServer(t, app)
 	owner := ownerBrowser(t, srv)
 	app.setScriptPolicy(scriptPolicySavedOnly, false)
@@ -521,30 +521,20 @@ func TestBusyLeaseKeepsApprovalAndRunCount(t *testing.T) {
 	out, _ := callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "job"})
 	decideOnPage(t, owner, localURL(srv, out["approval_url"].(string)), url.Values{"action": {"allow_once"}})
 
-	other := rpcCaller{ClientID: "client_other", ClientName: "Other", Scope: scopeFull}
-	release, _, conflict := app.lease.acquire(other, "phone_click", screenControl)
-	if conflict != nil {
-		t.Fatal(conflict)
-	}
-	o, _ := callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "job", "approval_id": out["approval_id"]})
-	if o["error_code"] != "busy" && o["error_code"] != "screen_busy" {
-		t.Logf("busy answer = %v", o)
-	}
-	if o["ok"] == true {
-		t.Fatalf("ran while another client held the screen: %v", o)
-	}
-	if s, _ := app.scripts.get("job"); s.RunCount != 0 {
-		t.Errorf("a busy answer counted a run: %d", s.RunCount)
-	}
-	release()
-	app.lease.clearOwner(other.ClientID)
-	// The approval is still there for the retry.
-	o, _ = callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "job", "approval_id": out["approval_id"]})
+	o, _ := callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{
+		"name": "job", "approval_id": out["approval_id"],
+	})
 	if o["ok"] != true {
-		t.Fatalf("retry after busy = %v", o)
+		t.Fatalf("approved script did not run: %v", o)
 	}
-	if s, _ := app.scripts.get("job"); s.RunCount != 1 {
-		t.Errorf("run count = %d", s.RunCount)
+	if script, _ := app.scripts.get("job"); script.RunCount != 1 {
+		t.Errorf("run count = %d, want 1", script.RunCount)
+	}
+	if snapshot := app.lease.snapshot(""); snapshot != nil {
+		t.Fatalf("script execution created screen ownership: %+v", snapshot)
+	}
+	if b.count("click") != 0 {
+		t.Errorf("read-only script issued a click; calls = %v", b.list())
 	}
 }
 

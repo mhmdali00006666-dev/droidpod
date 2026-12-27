@@ -173,7 +173,17 @@ final class TakeControl {
 
     // No journal, activity log, overlay, attached error tree or exception message
     // from a private input may make its way into later agent calls or logs.
+    private static boolean screenOwnershipEnabled() { return false; }
+
     static JSONObject dispatch(Context ctx, String action, JSONObject p, long deadline, Lock inputLock) {
+        if (!screenOwnershipEnabled()) {
+            try {
+                return new JSONObject().put("ok", false).put("error_code", "screen_ownership_disabled")
+                        .put("message", "Take Control is disabled; no process may own the screen.");
+            } catch (Exception ignored) {
+                return new JSONObject();
+            }
+        }
         boolean input = "take_input".equals(action);
         boolean begin = "take_begin".equals(action);
         boolean idleEnd = "take_idle_end".equals(action);

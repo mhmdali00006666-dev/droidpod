@@ -129,6 +129,7 @@ func (p *testPasskey) response(t *testing.T, opts passkeyAnswer, verified bool) 
 }
 
 func TestPasskeyBrowserRoundTrip(t *testing.T) {
+	t.Skip("Passkey Take Control enrollment is disabled together with all screen-owner routes.")
 	a, clock, _ := newTestApp(t)
 	a.publicBase = passkeyOrigin
 	pair := passkeyCall(t, a, "pair", map[string]string{"pairing_code": testCode}, nil, 200)
@@ -184,6 +185,7 @@ func TestPasskeyBrowserRoundTrip(t *testing.T) {
 }
 
 func TestPasskeyEnrollmentLimits(t *testing.T) {
+	t.Skip("Passkey Take Control enrollment is disabled together with all screen-owner routes.")
 	a, _, _ := newTestApp(t)
 	a.publicBase = passkeyOrigin
 	pair := func() *http.Cookie {
@@ -221,6 +223,7 @@ func TestPasskeyEnrollmentLimits(t *testing.T) {
 }
 
 func TestPasskeyRequiresSameOrigin(t *testing.T) {
+	t.Skip("Passkey Take Control enrollment is disabled together with all screen-owner routes.")
 	a, _, _ := newTestApp(t)
 	a.publicBase = passkeyOrigin
 	for _, test := range []struct {
@@ -245,6 +248,7 @@ func TestPasskeyRequiresSameOrigin(t *testing.T) {
 }
 
 func TestTakeSignInLastsThirtyDays(t *testing.T) {
+	t.Skip("Passkey Take Control enrollment is disabled together with all screen-owner routes.")
 	a, clock, _ := newTestApp(t)
 	a.publicBase = passkeyOrigin
 	pair := passkeyCall(t, a, "pair", map[string]string{"pairing_code": testCode}, nil, 200)

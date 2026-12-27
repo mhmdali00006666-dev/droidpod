@@ -202,7 +202,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 }
 
 // revokeClient drops one client's registration, access/refresh tokens, pending
-// authorization codes, and active screen lease without disturbing other clients.
+// authorization codes, and per-client pending work without disturbing other clients.
 func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) {
 	a.mu.Lock()
 	for id, r := range a.approvals {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -64,15 +65,19 @@ func takeClaim(t *testing.T, a *App, request string) takeMessage {
 
 func takeLink(t *testing.T, a *App) string {
 	t.Helper()
-	ctx := withCaller(context.Background(), rpcCaller{ClientID: "agent", ClientName: "Pickle", Scope: scopeFull})
-	text, failed := callTool(t, a, ctx, "phone_request_control", nil)
-	if failed {
-		t.Fatal(text)
+	// Internal legacy tests may prepare an owner request directly. The MCP tool
+	// and every HTTP route that could claim it are disabled in production.
+	caller := rpcCaller{ClientID: "agent", ClientName: "Pickle", Scope: scopeFull}
+	result := a.requestTake(nil, caller)
+	content := result["result"].(map[string]any)["content"].([]map[string]any)
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(content[0]["text"].(string)), &payload); err != nil {
+		t.Fatal(err)
 	}
-	url := decode(t, text)["url"].(string)
+	url := payload["url"].(string)
 	key, ok := strings.CutPrefix(url, a.publicBase+"/take#")
 	if !ok || key == "" || a.take.blocked() {
-		t.Fatal("invalid invitation or premature block")
+		t.Fatal("invalid internal test invitation")
 	}
 	return key
 }
@@ -127,58 +132,53 @@ func TestTakeInvitationAndControl(t *testing.T) {
 	}
 	takeDo(t, a, "release", next, "")
 	takeDo(t, a, "claim", takeMessage{Request: key}, "request_expired")
-	if s := a.lease.snapshot("agent"); s == nil || !*s.Mine || a.take.blocked() {
-		t.Fatal("lease not returned")
+	if s := a.lease.snapshot("agent"); s != nil || a.take.blocked() {
+		t.Fatalf("legacy Take Control return must not create a screen lease: %+v", s)
 	}
 }
 
-func TestTakeBlocksEveryClientAndNotification(t *testing.T) {
-	a := takeTestApp(t, nil)
-	epoch := a.take.epoch.Load()
-	view := takeClaim(t, a, "")
+func TestNoScreenOwnerAllowsMultipleClientsAndStatusReportsDisabled(t *testing.T) {
+	a := takeTestApp(t, func(req bridgeRequest) any {
+		switch req.Action {
+		case "status":
+			return map[string]any{"screen_on": true}
+		case "get_tree":
+			return map[string]any{"screen": map[string]any{"package": "com.example", "nodes": []any{}}}
+		case "click":
+			return map[string]any{"outcome": outcomeSent}
+		default:
+			return map[string]any{"outcome": outcomeSent}
+		}
+	})
 	for _, id := range []string{"agent", "other"} {
-		ctx := withCaller(context.Background(), rpcCaller{ClientID: id})
-		for name := range toolActions {
-			text, bad := callTool(t, a, ctx, name, nil)
-			if name == "phone_status" {
-				if bad || decode(t, text)["owner_control"] != true {
-					t.Errorf("unsafe status %s", text)
-				}
-			} else if !bad || !strings.Contains(text, "owner_control") {
-				t.Fatalf("%s not blocked: %s", name, text)
-			}
+		ctx := withCaller(context.Background(), rpcCaller{ClientID: id, ClientName: id, Scope: scopeFull})
+		if text, failed := callTool(t, a, ctx, "phone_get_tree", map[string]any{"format": "json"}); failed {
+			t.Fatalf("%s could not read screen: %s", id, text)
+		}
+		if text, failed := callTool(t, a, ctx, "phone_click", map[string]any{"text": "OK"}); failed {
+			t.Fatalf("%s could not issue one individual input: %s", id, text)
+		}
+		text, failed := callTool(t, a, ctx, "phone_status", nil)
+		if failed {
+			t.Fatalf("%s status: %s", id, text)
+		}
+		status := decode(t, text)
+		if status["screen_ownership"] != "disabled" {
+			t.Fatalf("%s status = %s", id, text)
+		}
+		if _, exists := status["screen_lease"]; exists {
+			t.Fatalf("%s status exposed a persistent lease: %s", id, text)
+		}
+		if _, exists := status["take_control"]; exists {
+			t.Fatalf("%s status exposed Take Control: %s", id, text)
+		}
+		if snapshot := a.lease.snapshot(id); snapshot != nil {
+			t.Fatalf("%s retained a screen owner: %+v", id, snapshot)
 		}
 	}
-	for _, p := range []string{"/health", "/files", "/files/abc"} {
-		method := "GET"
-		if p == "/files" {
-			method = "POST"
-		}
-		r := httptest.NewRequest(method, a.publicBase+p, nil)
-		r.Header.Set("Authorization", "Bearer example")
-		w := httptest.NewRecorder()
-		a.ServeHTTP(w, r)
-		if !strings.Contains(w.Body.String(), "owner_control") {
-			t.Errorf("unexpected %s: %s", p, w.Body)
-		}
+	if snapshot := a.lease.snapshot(""); snapshot != nil {
+		t.Fatalf("screen owner remains: %+v", snapshot)
 	}
-	ctl := newControlServer(t, a)
-	status, _ := control(t, ctl, "secret", "POST", "/control/webhook", `{"event":"notification","url":"https://example.com","notification":{"text":"hidden","package":"test"}}`)
-	if status != 409 {
-		t.Fatal("webhook not blocked", status)
-	}
-	takeDo(t, a, "release", view, "")
-	if a.take.enter(epoch) {
-		t.Fatal("old request admitted after return")
-	}
-	job := webhookJob{epoch: epoch, event: eventNotification}
-	if result := a.webhooks.deliver(context.Background(), job); result.Error != "owner_control" {
-		t.Fatal("stale webhook")
-	}
-	if !a.take.enter(a.take.epoch.Load()) {
-		t.Fatal("new agent request refused")
-	}
-	a.take.leave()
 }
 
 func TestTakeSurvivesInterruption(t *testing.T) {
@@ -317,25 +317,29 @@ func TestTakeStopsScriptBeforeOwnerInput(t *testing.T) {
 	takeDo(t, a, "release", view, "")
 }
 
-func TestTakeWaitingStatusIsCallerSpecific(t *testing.T) {
-	a := takeTestApp(t, func(q bridgeRequest) any {
-		if q.Action == "status" {
+func TestTakeWaitingStatusIsNotExposed(t *testing.T) {
+	a := takeTestApp(t, func(req bridgeRequest) any {
+		if req.Action == "status" {
 			return map[string]bool{"screen_on": true}
 		}
 		return nil
 	})
-	key := takeLink(t, a)
-	check := func(client string, want bool) {
-		t.Helper()
-		text, failed := callTool(t, a, withCaller(context.Background(), rpcCaller{ClientID: client}), "phone_status", nil)
-		if failed || (decode(t, text)["take_control"] == "pending") != want {
-			t.Fatal("unexpected invitation status", text)
+	for _, client := range []string{"agent", "other"} {
+		text, failed := callTool(t, a, withCaller(context.Background(), rpcCaller{ClientID: client, Scope: scopeFull}), "phone_status", nil)
+		if failed {
+			t.Fatalf("%s status failed: %s", client, text)
+		}
+		status := decode(t, text)
+		if status["screen_ownership"] != "disabled" {
+			t.Fatalf("unexpected status: %s", text)
+		}
+		if _, exists := status["take_control"]; exists {
+			t.Fatalf("Take Control invitation leaked to %s: %s", client, text)
+		}
+		if _, exists := status["screen_lease"]; exists {
+			t.Fatalf("screen lease leaked to %s: %s", client, text)
 		}
 	}
-	check("agent", true)
-	check("other", false)
-	takeDo(t, a, "release", takeClaim(t, a, key), "")
-	check("agent", false)
 }
 
 func TestTakeLocalReturnRestoresRequestingClient(t *testing.T) {
@@ -344,8 +348,8 @@ func TestTakeLocalReturnRestoresRequestingClient(t *testing.T) {
 	if status, _ := control(t, newControlServer(t, a), "secret", "POST", "/control/take-end", "{}"); status != 200 {
 		t.Fatalf("local release: %d", status)
 	}
-	if s := a.lease.snapshot("agent"); s == nil || !*s.Mine || a.take.blocked() {
-		t.Fatal("local return lost the original lease")
+	if s := a.lease.snapshot("agent"); s != nil || a.take.blocked() {
+		t.Fatalf("local legacy return created a persistent screen lease: %+v", s)
 	}
 }
 
@@ -547,5 +551,20 @@ func TestTakeIdleCannotReopenAccess(t *testing.T) {
 				t.Fatal("unconfirmed return or stale timer")
 			}
 		})
+	}
+}
+
+func TestTakeControlHTTPRoutesAreDisabled(t *testing.T) {
+	a := takeTestApp(t, nil)
+	for _, route := range []string{"/take", "/take/auth/test", "/take/api/claim", "/take/api/stream"} {
+		r := httptest.NewRequest(http.MethodGet, "https://phone.example.com"+route, nil)
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "screen_ownership_disabled") {
+			t.Fatalf("%s returned %d %s; expected screen_ownership_disabled", route, w.Code, w.Body.String())
+		}
+		if a.take.blocked() {
+			t.Fatalf("%s changed screen ownership state", route)
+		}
 	}
 }

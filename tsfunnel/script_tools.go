@@ -249,7 +249,6 @@ func (a *App) toolScript(ctx context.Context, id any, args map[string]any, calle
 	})
 }
 
-
 const termuxRunScriptCode = `var opts = {};
 if (args.cwd !== undefined) opts.cwd = args.cwd;
 if (args.stdin !== undefined) opts.stdin = args.stdin;
@@ -262,10 +261,14 @@ func (a *App) toolTermuxRun(ctx context.Context, id any, args map[string]any, ca
 	}
 	sargs := map[string]any{"command": args["command"]}
 	for _, key := range []string{"cwd", "stdin", "timeout_ms"} {
-		if value, ok := args[key]; ok { sargs[key] = value }
+		if value, ok := args[key]; ok {
+			sargs[key] = value
+		}
 	}
 	scriptArgs := map[string]any{"code": termuxRunScriptCode, "args": sargs}
-	if approval := optString(args, "approval_id"); approval != "" { scriptArgs["approval_id"] = approval }
+	if approval := optString(args, "approval_id"); approval != "" {
+		scriptArgs["approval_id"] = approval
+	}
 	return a.toolScript(ctx, id, scriptArgs, caller, hasCaller, control)
 }
 
@@ -316,10 +319,11 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 	})
 }
 
-// execScript runs code while holding the screen lease for the whole run, so
-// no other client's input lands between two of its steps. admit runs once
-// the lease is held and may still refuse (it is where a one-time approval is
-// used). Revoke All, or Revoke on the caller, stops the run where it stands.
+// execScript runs a sequence of individually serialized phone operations.
+// It never acquires a persistent screen lease: each input is serialized by
+// Android's per-request input lock, and another client may observe between
+// script steps. This is deliberate; no agent owns the display.
+
 func (a *App) execScript(ctx context.Context, id any, name, code string, sargs map[string]any, timeout time.Duration, caller rpcCaller, hasCaller, control bool, admit func() map[string]any) map[string]any {
 	ctx, untrack := a.trackScript(ctx, caller.ClientID)
 	defer untrack()
@@ -330,23 +334,8 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	if label == "" {
 		label = "(ad-hoc)"
 	}
-	tool := "phone_script"
-	if name != "" {
-		tool = "phone_run_script"
-	}
-	var leaseTTLMs int64
-	if a.lease != nil && hasCaller {
-		use := screenRead
-		if control {
-			use = screenControl
-		}
-		release, ttl, conflict := a.lease.acquire(caller, tool, use)
-		if conflict != nil {
-			return leaseBusyResult(id, true, conflict)
-		}
-		leaseTTLMs = ttl.Milliseconds()
-		defer release()
-	}
+	// Persistent ownership is disabled. Android serializes each input call.
+	const leaseTTLMs int64 = 0
 	if admit != nil {
 		if refused := admit(); refused != nil {
 			return refused

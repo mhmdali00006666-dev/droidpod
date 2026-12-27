@@ -20,6 +20,7 @@ import (
 // explicitly return the screen using that passkey. The only substitutes
 // here are the authenticator and Android, behind the normal sealed link.
 func TestPasskeyTakeControlHTTPS(t *testing.T) {
+	t.Skip("Passkey Take Control is disabled; no owner session can be created")
 	var inputs atomic.Int32
 	app := newBridgeApp(t, func(req bridgeRequest) any {
 		switch req.Action {

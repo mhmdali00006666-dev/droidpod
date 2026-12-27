@@ -116,6 +116,20 @@ detect_elf_abi() {
 }
 
 TSBIN="$ROOT/tsfunnel/libtsfunnel.so"
+# Do not silently package an old Go bridge after script_engine.go or another
+# Go source changes. The Android arm64 build is self-contained with CGO off.
+NEWER_GO_SOURCE="$(find "$ROOT/tsfunnel" -type f \
+  \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) \
+  -newer "$TSBIN" -print -quit)"
+if [ -n "$NEWER_GO_SOURCE" ]; then
+  [ "$TARGET_ABI" = "arm64-v8a" ] || die "Go source is newer than $TSBIN; rebuild it for TARGET_ABI=$TARGET_ABI before packaging."
+  command -v go >/dev/null 2>&1 || die "Go is required because $NEWER_GO_SOURCE is newer than $TSBIN."
+  echo "Go source changed ($NEWER_GO_SOURCE); rebuilding Android arm64 libtsfunnel.so..."
+  (cd "$ROOT/tsfunnel" && CGO_ENABLED=0 GOOS=android GOARCH=arm64 \
+    go build -ldflags="-s -w" -o "$TSBIN.tmp" .)
+  mv "$TSBIN.tmp" "$TSBIN"
+fi
+
 [ -f "$TSBIN" ] || die "$TSBIN not found. Build it first:
   arm64-v8a:   (cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
   armeabi-v7a: (cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang go build -ldflags=\"-s -w\" -o libtsfunnel.so .)

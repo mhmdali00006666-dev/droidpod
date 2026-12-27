@@ -178,8 +178,8 @@ final class ControlClient {
     }
 
     /**
-     * Revokes one client's registration, tokens, pending approvals and active
-     * screen lease in tsfunnel. Blocking; call it off the main thread.
+     * Revokes one client's registration, tokens and pending approvals in tsfunnel.
+     * No persistent screen owner exists. Blocking; call it off the main thread.
      *
      * @return true if the client was revoked, false if it was already gone
      */
@@ -285,15 +285,6 @@ final class ControlClient {
         return res.optInt("revoked_clients", 0);
     }
 
-    /** Explicit local recovery. Go drops the viewer and calls back through take_end. */
-    static void endTakeControl() throws Exception {
-        TakeControl.freeze();
-        JSONObject res = controlCall("POST", "/control/take-end", new JSONObject(), 15000);
-        if (res.optInt("http_status") != 200 || !res.optBoolean("ok")) {
-            throw new IOException("Could not end Take Control.");
-        }
-        BridgeState.update(bs -> bs.takeBlocked = false);
-    }
 
     static int stopRunningScripts() throws Exception {
         return control("POST", "/control/script-stop", new JSONObject()).getInt("stopped");

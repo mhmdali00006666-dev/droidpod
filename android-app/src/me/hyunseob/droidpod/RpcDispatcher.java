@@ -119,8 +119,8 @@ final class RpcDispatcher {
             return TakeControl.dispatch(ctx, action, p, deadline, inputLock);
         }
         if ("pairing_code".equals(action)) return dispatchAgent(action, p, deadline, callerName, leaseTtlMs);
-        // No agent read or write may straddle a change of owner, including actions
-        // outside the screen lease and inputs still running after a client timeout.
+        // Legacy Take Control is disabled. This gate remains only as a defensive
+        // compatibility check; no remote route can create an owner or screen lease.
         if (!TakeControl.enterAgent(ctx)) {
             if ("status".equals(action) && !Prefs.isPaused(ctx)) {
                 try {
@@ -283,6 +283,159 @@ final class RpcDispatcher {
         } finally {
             inputLock.unlock();
         }
+    }
+
+    /**
+     * Executes one explicitly approved Agent Core tap. It uses the same
+     * request-scoped lock as MCP inputs; no screen lease or owner is created.
+     */
+    JSONObject executeAgentTap(String expectedPackage, String targetText, long deadline) throws Exception {
+        if (!inputLock.tryLock()) {
+            return BridgeException.notSent("busy",
+                    "Another individual input is running; the action was not queued.").toJson(true);
+        }
+        JournalEntry entry = null;
+        boolean sent = false;
+        JSONObject clickParams = new JSONObject();
+        try {
+            busyWith = "agent_click";
+            InputPauseGuard.begin(ctx);
+            if (Updater.installing()) {
+                return BridgeException.notSent(UpdateRules.RUNNING,
+                        "DroidPod is installing an update.").toJson(true);
+            }
+            PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
+            if (ax == null) {
+                return BridgeException.notSent("accessibility_unavailable",
+                        "Android Accessibility Service is not connected.").toJson(true);
+            }
+            ax.guardScreen(false, deadline);
+            ax.guardInput(false);
+            String currentPackage = ax.screenContext().fgPkg;
+            if ("com.openai.chatgpt".equals(currentPackage) || BridgeService.isDroidPodPackage(currentPackage)) {
+                return BridgeException.blockedApp(currentPackage).toJson(true);
+            }
+            if (currentPackage == null || !expectedPackage.equals(currentPackage)) {
+                return BridgeException.notSent("foreground_app_changed",
+                        "The foreground app no longer matches the approved task.").toJson(true);
+            }
+
+            // Invalidate prior MCP node IDs, then create a fresh tree for this single action.
+            ax.noteInput();
+            JSONObject beforeTree = ax.getTree(new JSONObject()
+                    .put("format", "json").put("max_nodes", 220)
+                    .put("only_interactive", false).put("settle", "fast"), deadline);
+            JSONObject beforeScreen = beforeTree.optJSONObject("screen");
+            JSONArray nodes = beforeScreen == null ? null : beforeScreen.optJSONArray("nodes");
+            if (nodes == null) {
+                return BridgeException.notSent("screen_tree_unavailable",
+                        "A fresh screen tree was not available.").toJson(true);
+            }
+
+            int matchId = -1;
+            int matches = 0;
+            for (int i = 0; i < nodes.length(); i++) {
+                JSONObject node = nodes.optJSONObject(i);
+                if (node == null || !node.optBoolean("enabled", true)
+                        || !node.optBoolean("clickable", false)) continue;
+                String label = node.optString("text", "");
+                if (label.isEmpty()) label = node.optString("desc", "");
+                int id = node.optInt("node_id", -1);
+                if (targetText.equals(label) && id > 0) {
+                    matchId = id;
+                    matches++;
+                }
+            }
+            if (matches == 0) {
+                return BridgeException.notSent("target_not_found",
+                        "No enabled clickable element exactly matched the approved text.").toJson(true);
+            }
+            if (matches != 1) {
+                return BridgeException.notSent("ambiguous_target",
+                        "Multiple clickable elements exactly matched the approved text.").toJson(true);
+            }
+            String verifiedPackage = ax.screenContext().fgPkg;
+            if ("com.openai.chatgpt".equals(verifiedPackage) || BridgeService.isDroidPodPackage(verifiedPackage)) {
+                return BridgeException.blockedApp(verifiedPackage).toJson(true);
+            }
+            if (!expectedPackage.equals(verifiedPackage)) {
+                return BridgeException.notSent("foreground_app_changed",
+                        "The foreground app changed before the input was sent.").toJson(true);
+            }
+
+            clickParams.put("node_id", matchId).put("settle", "fast").put("return_tree", false);
+            entry = journalBegin("click", clickParams);
+            JSONObject clickResult = ax.click(clickParams);
+            if (!BridgeException.SENT.equals(clickResult.optString("outcome"))) {
+                journalEnd(entry, clickResult);
+                return clickResult;
+            }
+            sent = true;
+
+            // Post-action observation is read-only and stays inside this individual request.
+            JSONObject afterTree = ax.getTree(new JSONObject()
+                    .put("format", "json").put("max_nodes", 220)
+                    .put("only_interactive", false).put("settle", "fast"), deadline);
+            JSONObject afterScreen = afterTree.optJSONObject("screen");
+            if (afterScreen == null) {
+                JSONObject unknown = BridgeException.unknown("post_action_read_unavailable",
+                        "The tap was sent, but a fresh post-action observation was unavailable.").toJson(true);
+                journalEnd(entry, unknown);
+                return unknown;
+            }
+            String beforeSummary = summarizeAgentTree(beforeScreen);
+            String afterSummary = summarizeAgentTree(afterScreen);
+            JSONObject result = new JSONObject()
+                    .put("outcome", BridgeException.SENT)
+                    .put("action", "click")
+                    .put("targetText", targetText)
+                    .put("expectedPackage", expectedPackage)
+                    .put("foregroundPackageAfter", afterScreen.optString("package", ""))
+                    .put("beforeSummary", beforeSummary)
+                    .put("afterSummary", afterSummary)
+                    .put("visibleChangeDetected", !beforeSummary.equals(afterSummary))
+                    .put("postActionObservationAvailable", true)
+                    .put("screenActionsExecuted", 1)
+                    .put("screenOwnershipRequested", false);
+            journalEnd(entry, result);
+            return result;
+        } catch (BridgeException e) {
+            JSONObject result = sent
+                    ? BridgeException.unknown("post_action_verification_unknown", e.getMessage()).toJson(true)
+                    : e.toJson(true);
+            if (entry != null) journalEnd(entry, result);
+            return result;
+        } catch (Throwable t) {
+            Log.w(TAG, "Agent Core one-step input failed", t);
+            JSONObject result = sent
+                    ? BridgeException.unknown("post_action_verification_unknown",
+                            "The tap may have been delivered; post-action verification failed.").toJson(true)
+                    : BridgeException.notSent("agent_input_failed",
+                            "The approved input was not delivered.").toJson(true);
+            if (entry != null) journalEnd(entry, result);
+            return result;
+        } finally {
+            InputPauseGuard.end();
+            busyWith = "";
+            inputLock.unlock();
+        }
+    }
+
+    private static String summarizeAgentTree(JSONObject screen) {
+        JSONArray nodes = screen.optJSONArray("nodes");
+        if (nodes == null) return screen.optString("package", "");
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < nodes.length() && i < 18; i++) {
+            JSONObject node = nodes.optJSONObject(i);
+            if (node == null) continue;
+            String value = node.optString("text", "");
+            if (value.isEmpty()) value = node.optString("desc", "");
+            if (value.isEmpty() || value.length() > 100) continue;
+            if (text.length() > 0) text.append(" · ");
+            text.append(value);
+            if (text.length() > 900) break;
+        }
+        return text.length() == 0 ? screen.optString("package", "") : text.toString();
     }
 
     private static JournalEntry journalBegin(String action, JSONObject p) {

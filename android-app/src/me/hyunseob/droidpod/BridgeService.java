@@ -86,6 +86,8 @@ public class BridgeService extends Service {
     final TsSupervisor supervisor = new TsSupervisor(this);
     /** Runs what tsfunnel asks for over the local RPC link. */
     final RpcDispatcher rpc = new RpcDispatcher(this);
+    /** Android-native read-only Agent Core; no screen ownership or UI input. */
+    private AgentCoreRuntime agentCoreRuntime;
 
     /** Longest a single RPC may run. tsfunnel's HTTP timeout is this plus 5 seconds. */
     private static final long MAX_BUDGET_MS = 15000;
@@ -288,6 +290,8 @@ public class BridgeService extends Service {
         supervisor.registerNetworkCallback();
         registerPowerReceivers();
         startLocalRpcServer();
+        agentCoreRuntime = new AgentCoreRuntime(this);
+        agentCoreRuntime.start();
         supervisor.startTsFunnelSupervisor();
         Updater.onServiceStart(this);
         // Periodically sync Tailscale health & battery/data restrictions in the
@@ -646,6 +650,7 @@ public class BridgeService extends Service {
     public void onDestroy() {
         TakeControl.freeze();
         running = false;
+        if (agentCoreRuntime != null) { agentCoreRuntime.stop(); agentCoreRuntime = null; }
         if (instance == this) instance = null;
         BridgeState.update(bs -> {
             bs.serviceRunning = false;

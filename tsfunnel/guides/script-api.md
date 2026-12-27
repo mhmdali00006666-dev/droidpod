@@ -6,7 +6,7 @@ Limits: code <= 32 KiB, 200 log lines (16 KiB), 100 outputs (256 KiB total), `sl
 
 ## Run duration and progress
 
-Both run tools accept an optional positive integer `timeout_ms` for the whole run. Omit it to run without a script deadline. There is no limit on input attempts or delivered inputs. Individual phone calls still time out. The script holds the screen lease during execution and stops if its request is cancelled. The owner can stop current scripts in Settings → Scripts without changing policy.
+Both run tools accept an optional positive integer `timeout_ms` for the whole run. Omit it to run without a script deadline. There is no limit on input attempts or delivered inputs. Individual phone calls still time out. Scripts do not hold a screen lease or own the display. Each phone operation is an individual request; another client may observe or issue its own request between steps. Android serializes individual inputs, and a script stops if its request is cancelled. The user can stop current scripts in Settings → Scripts without changing policy.
 
 Give every loop a way to finish. For example, select only unchecked items, verify each change, and stop if the remaining count fails to decrease on a fixed list. On a retry, inspect the current state and skip completed work. Never repeat an input with an unknown outcome without checking its effect.
 
@@ -48,11 +48,12 @@ accept 0–10000 ms, with zero requesting an immediate check. `openUrl` needs
 
 | Function / Global | Signature | Defaults & Notes |
 | --- | --- | --- |
-| `status()` | `status()` | Same as `phone_status` (includes `screen_lease`, `scripts`, `resources`). |
+| `status()` | `status()` | Same as `phone_status` (includes `screen_ownership: disabled`, `scripts`, `resources`). |
 | `read(opts)` | `read({format?, only_interactive?, max_nodes?, settle?})` | Calls `get_tree` defaulting to `format:"json"` and returns the **unwrapped** `screen` object with `nodes[]` (`node_id`, `class`, `enabled` always boolean, `checked` boolean when checkable, optional flags/text/desc/hint/res_id, `bounds`). Folds labels inside a clickable row into that row's `text` (`"a \| b"`). Pass `{format:"compact"}` for line-per-node `tree`. |
 | `find(sel, opts)` | `find("text" \| selector, {editable?, clickable?, within?, index?, max?, settle?})` | Read-only `{package, count, matches:[{node_id, text, desc, hint, res_id, class, bounds, clickable, editable, enabled, checked?, password?}]}`. Reports each node's **own** unfolded `text`/`desc` (unlike `read()`'s folded row text), always-boolean `enabled`, `checked` boolean when checkable (omitted otherwise), and effective `clickable` (node or clickable ancestor). `max`: 1–200 (default 50). On an unchanged screen, earlier `node_id`s stay valid. Does not accept a numeric `node_id`. |
 | `readField(sel, opts)` | `readField(sel, {take?, regex?, flags?, index?})` | Reads `take` (`text`, `desc`, `hint`, `res_id`, `class`; default `text \|\| desc`) from match `index` (default 0). `flags` requires a valid JS `regex`. With `regex`, returns capture group 1 or group 0 (or `null` if regex fails). Throws `no_match` when no node matches; `invalid_args` on unknown options or invalid `take`. |
 | `click(target, opts)` | `click("text" \| nodeId \| selector \| {target} \| coords, opts)` | One targeting mode only (`node_id` OR top-level selector OR `target` selector alias compatible with `type()` OR `{x, y}`). Do not mix `target` with top-level selector keys. Accepts `long_click` or `double_click` (not both), `coord_space`, `screenshot_id`, `return_tree` (default `true`), `settle` (`"normal"\|"fast"\|"none"`). `return_screenshot:true` is rejected inside scripts. |
+| `transition(target, expectedText, opts)` | `transition(selector, "Next screen title", {package?, from_text?, exact?, timeout_ms?})` | One unique click (`return_tree:false`, `settle:"none"`) followed by a bounded wait for the expected screen text. `package` pins the destination app; `from_text` requires the old screen label to disappear. Defaults to 3000 ms. Ambiguous click targets are refused. A timeout can happen after the click was sent: inspect before retrying. |
 | `type(text\|opts, opts)` | `type("text", opts)` or `type({text?, node_id?, target?, append?, ime_fallback?, submit?, return_tree?, settle?})` | Put selector keys inside `target: {...}`, never at top level. Do not combine `node_id` and `target`. Replaces text unless `append:true`. |
 | `scroll(dir\|opts, opts)` | `scroll("down" \| opts, opts)` | Directional (`direction`, `node_id`, `until_text`, `exact`, `max_scrolls`) OR coordinate swipe (`x1, y1, x2, y2`, `duration_ms`, `coord_space`, `screenshot_id`). Supports `return_tree`, `settle`. Do not mix modes. |
 | `drag(opts)` | `drag({from_node_id\|from\|x1/y1, to_node_id\|to\|x2/y2, hold_ms?, duration_ms?, coord_space?, screenshot_id?, return_tree?, settle?})` | Default `hold_ms:500` (long-press drag); `0` for immediate drags. `return_screenshot:true` is rejected inside scripts. |
@@ -122,6 +123,19 @@ Termux commands can modify or delete anything accessible to the Termux account. 
 - On `outcome: "unknown"`, inspect the screen or `phone_status.last_actions` before re-running.
 - Under `saved_only` (or for unapproved/disabled saved scripts, or `phone_scripts` `save`/`delete`), DroidPod returns `script_policy_blocked` / `script_not_approved` / `script_disabled` with `approval_url` and `approval_id`. Share `approval_url` with the user and retry the exact same call with `approval_id`. If policy is `off`, no `approval_url` is returned; only the user can change the policy in the DroidPod app.
 
+## Verified navigation
+
+Use `transition` when the next screen has a clear label. It refuses ambiguous click selectors and does not continue until the expected label is visible. Add `package` when the destination app is known, and `from_text` when a heading on the current screen should disappear.
+
+```js
+var step = transition(
+  {text: "Battery", clickable: true},
+  "Battery usage",
+  {package: "com.android.settings", from_text: "Settings", timeout_ms: 3000}
+);
+return {next: step.expected_text, waited_ms: step.waited_ms};
+```
+
 ## Example
 
 ```js
@@ -134,3 +148,18 @@ output("total", total);
 var items = readList({item_res_id: "row", max_scrolls: 5}).items;
 return {total: total, count: items.length, screen: read({max_nodes: 40})};
 ```
+
+
+## Agent Core supervisor API
+
+The existing phone_script MCP tool exposes a frozen agentCore object:
+
+- agentCore.status() and agentCore.tasks({limit: 30}) read native core state.
+- agentCore.latest() and agentCore.events({limit: 30}) read the text-first monitor and event log.
+- agentCore.plan(goal) produces a proposal only; it never sends input.
+- agentCore.createTask(spec) and agentCore.command(spec) create tasks.
+- agentCore.approve(taskId) queues a task that was explicitly approved; agentCore.cancel(taskId) cancels a task before dispatch.
+
+A screen tap is only accepted for role=executor, kind=tap, an exact targetText, an expectedPackage, and requiresApproval=true. It is one tap only, never a sequence. The native executor rechecks the foreground package, requires one unique enabled clickable match, blocks private DroidPod/ChatGPT apps, sends once through Android's individual input mutex, and reads the screen afterwards. It does not create a screen owner or lease. If the service is interrupted after dispatch begins, the task is marked outcome-unknown and is never replayed.
+
+Mutating Agent Core API calls require the connection's control scope and the existing phone script approval policy. The per-launch secret is passed internally from BridgeService to tsfunnel; scripts cannot read it. On an unknown task API response, inspect agentCore.tasks() before retrying.

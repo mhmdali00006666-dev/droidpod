@@ -135,14 +135,22 @@ func TestUpdateToolTakesNoArguments(t *testing.T) {
 	}
 }
 
-func TestUpdateWaitsForTheClientThatUsesThePhone(t *testing.T) {
-	app := newBridgeApp(t, func(bridgeRequest) any { return map[string]any{"outcome": "sent"} })
-	if text, isError := callTool(t, app, clientContext("busy", scopeFull), "phone_click", map[string]any{"text": "OK"}); isError {
+func TestUpdateIsNotBlockedByACompletedIndividualInput(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		if req.Action == "update" {
+			return map[string]any{"outcome": "sent", "from": "0.15.6", "to": "0.15.7", "state": "downloading"}
+		}
+		return map[string]any{"outcome": "sent"}
+	})
+	if text, isError := callTool(t, app, clientContext("client_a", scopeFull), "phone_click", map[string]any{"text": "OK"}); isError {
 		t.Fatal(text)
 	}
-	text, _ := callTool(t, app, clientContext("other", scopeFull), "phone_update", map[string]any{})
-	if decode(t, text)["error_code"] != "busy" {
-		t.Errorf("an update may start while another client uses the phone: %s", text)
+	text, isError := callTool(t, app, clientContext("client_b", scopeFull), "phone_update", map[string]any{})
+	if isError || decode(t, text)["to"] != "0.15.7" {
+		t.Errorf("completed individual input left a persistent screen owner: %s", text)
+	}
+	if snapshot := app.lease.snapshot(""); snapshot != nil {
+		t.Fatalf("update flow found a persistent screen owner: %+v", snapshot)
 	}
 }
 

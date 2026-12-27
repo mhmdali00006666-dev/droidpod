@@ -9,7 +9,6 @@
 #         action. Script tools check the scope of each step and take a
 #         read lease for a read-only token. A handoff invitation requires
 #         control scope but does not dispatch or journal a phone input.
-phone_request_control | - | yes | none
 phone_status | status | no | none
 phone_get_tree | get_tree | no | read
 phone_screenshot | screenshot | no | read
@@ -36,3 +35,15 @@ phone_script | - | no | control
 phone_run_script | - | no | control
 phone_scripts | - | no | none
 phone_termux_run | - | yes | control
+agent_core_status | - | no | none
+agent_list | - | no | none
+agent_tasks | - | no | none
+agent_screen_plan | - | no | none
+agent_monitor_latest | - | no | none
+agent_monitor_capture | - | no | none
+agent_task_create | - | yes | none
+agent_command | - | yes | none
+agent_task_approve | - | yes | none
+agent_task_cancel | - | yes | none
+agent_monitor_frame | - | no | none
+agent_monitor_events | - | no | none

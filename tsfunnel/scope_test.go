@@ -71,6 +71,10 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 	}
 
 	args := map[string]map[string]any{
+		"agent_task_create":         {"title": "فحص الشاشة", "role": "observer", "kind": "observe", "goal": "اقرأ ملخص الشاشة الحالية"},
+		"agent_command":             {"role": "planner", "command": "حلل الملاحظة الحالية واقترح فحصاً آمناً"},
+		"agent_task_approve":        {"task_id": "123e4567-e89b-12d3-a456-426614174000"},
+		"agent_task_cancel":         {"task_id": "123e4567-e89b-12d3-a456-426614174000"},
 		"phone_click":               {"node_id": "n1"},
 		"phone_clipboard":           {"action": "read"},
 		"phone_files":               {"action": "copy", "source": "file_example", "destination": "gallery"},
@@ -87,7 +91,6 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		"phone_reply_notification":  {"key": "k", "text": "ok"},
 		"phone_read_list":           {"direction": "down"},
 		"phone_update":              {},
-		"phone_request_control":     {},
 	}
 	for name, spec := range toolActions {
 		if !spec.mutating {

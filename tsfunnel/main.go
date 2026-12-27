@@ -339,14 +339,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
-		switch {
-		case strings.HasPrefix(r.URL.Path, "/take/auth/"):
-			a.handlePasskey(w, r)
-		case strings.HasPrefix(r.URL.Path, "/take/api/"):
-			a.handleTakeAPI(w, r)
-		default:
-			a.handleTakeView(w, r)
-		}
+		writeControlJSON(w, http.StatusForbidden, map[string]any{
+			"ok": false, "error": "screen_ownership_disabled",
+			"message": "Take Control is disabled. Read-only monitoring remains available.",
+		})
 		return
 	}
 	if r.Method == http.MethodOptions {

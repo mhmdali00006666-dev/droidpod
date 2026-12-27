@@ -957,13 +957,13 @@ func TestImageGesturesForwardCaptureID(t *testing.T) {
 	}
 }
 
-func TestClickReturnsFreshScreenshotUnderSameLease(t *testing.T) {
+func TestClickReturnsFreshScreenshotWithoutScreenOwnership(t *testing.T) {
 	b := &scriptBridge{}
 	var app *App
 	app = newBridgeApp(t, func(req bridgeRequest) any {
 		b.record(req)
-		if req.CallerID != fullCaller.ClientID || req.LeaseTTLMs == 0 {
-			t.Errorf("lost caller or lease: %v", req)
+		if req.CallerID != fullCaller.ClientID || req.LeaseTTLMs != 0 {
+			t.Errorf("caller metadata or zero-ownership policy lost: %v", req)
 		}
 		if req.Action == "click" {
 			return map[string]any{"outcome": outcomeSent, "method": "gesture_xy", "x": 314, "screen": compactScreen("board")}
@@ -971,8 +971,8 @@ func TestClickReturnsFreshScreenshotUnderSameLease(t *testing.T) {
 		if req.Action != "screenshot" || len(req.Params) != 0 {
 			t.Errorf("capture reused click arguments: %v", req)
 		}
-		if lease := app.lease.snapshot(req.CallerID); lease == nil || !lease.InFlight {
-			t.Errorf("lease no longer held during screenshot: %v", lease)
+		if lease := app.lease.snapshot(req.CallerID); lease != nil {
+			t.Errorf("screenshot step created persistent ownership: %v", lease)
 		}
 		return map[string]any{"base64": "QUJD", "image_width": 540, "screenshot_id": "new",
 			"file_id": "file_returned01", "file_id_ttl_seconds": 300}
@@ -1142,5 +1142,96 @@ func TestPhoneKeyRequiresControlScope(t *testing.T) {
 	body, isErr = callTool(t, app, withCaller(context.Background(), fullCaller), "phone_key", map[string]any{"key": "backspace", "repeat": 3})
 	if isErr || b.count("key") != 1 || !strings.Contains(body, `"outcome":"sent"`) {
 		t.Fatalf("control phone_key: err=%v body=%s calls=%v", isErr, body, b.list())
+	}
+}
+
+func TestReadOnlyTreeDoesNotAcquireScreenLease(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		if req.Action != "get_tree" {
+			t.Errorf("unexpected action %s", req.Action)
+		}
+		return map[string]any{"screen": map[string]any{"package": "com.example", "nodes": []any{}}}
+	})
+	ctx := withCaller(context.Background(), fullCaller)
+	_, failed := callTool(t, app, ctx, "phone_get_tree", map[string]any{"format": "json"})
+	if failed {
+		t.Fatal("read-only tree request failed")
+	}
+	if snapshot := app.lease.snapshot(fullCaller.ClientID); snapshot != nil {
+		t.Fatalf("read-only tree created a persistent screen lease: %+v", snapshot)
+	}
+	resp := app.handleRPC(ctx, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
+	for _, tool := range tools {
+		if tool["name"] == "phone_request_control" {
+			t.Fatal("Take Control must not be exposed in MCP")
+		}
+	}
+}
+
+func TestAgentPlannerCanUseLatestMonitorWithoutSendingTree(t *testing.T) {
+	if err := validateToolArgsErr("agent_screen_plan", map[string]any{"goal": "حلل آخر ملاحظة مرئية"}); err != nil {
+		t.Fatalf("planner must be able to use the latest native monitor observation: %v", err)
+	}
+	if err := validateToolArgsErr("agent_screen_plan", map[string]any{
+		"goal": "حلل آخر ملاحظة مرئية", "tree": "not an object",
+	}); err == nil {
+		t.Fatal("planner accepted a malformed supplied tree")
+	}
+}
+
+func TestAgentTapTasksRequireExactTargetAndApproval(t *testing.T) {
+	base := map[string]any{
+		"title": "نقرة اختبار", "role": "executor", "kind": "tap", "goal": "اضغط الزر المحدد",
+		"targetText": "٢", "expectedPackage": "com.miui.calculator", "requiresApproval": true,
+	}
+	if err := validateToolArgsErr("agent_task_create", base); err != nil {
+		t.Fatalf("valid approved tap task rejected: %v", err)
+	}
+	for name, mutate := range map[string]func(map[string]any){
+		"missing approval": func(v map[string]any) { delete(v, "requiresApproval") },
+		"approval false":   func(v map[string]any) { v["requiresApproval"] = false },
+		"wrong role":       func(v map[string]any) { v["role"] = "planner" },
+		"missing target":   func(v map[string]any) { delete(v, "targetText") },
+		"missing package":  func(v map[string]any) { delete(v, "expectedPackage") },
+		"invalid package":  func(v map[string]any) { v["expectedPackage"] = "bad package" },
+	} {
+		candidate := map[string]any{}
+		for k, v := range base {
+			candidate[k] = v
+		}
+		mutate(candidate)
+		if err := validateToolArgsErr("agent_task_create", candidate); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	for _, kind := range []string{"click", "type", "scroll", "open_app", "shell", "screen"} {
+		candidate := map[string]any{"title": "مهمة مرفوضة", "role": "executor", "kind": kind, "goal": "نفذ إجراء غير مسموح"}
+		if err := validateToolArgsErr("agent_task_create", candidate); err == nil {
+			t.Errorf("unsupported action kind %q was accepted", kind)
+		}
+	}
+	command := map[string]any{"role": "executor", "command": "اضغط زر الرقم اثنين", "kind": "tap",
+		"targetText": "٢", "expectedPackage": "com.miui.calculator"}
+	if err := validateToolArgsErr("agent_command", command); err != nil {
+		t.Fatalf("command tap with default approval should be accepted: %v", err)
+	}
+	command["requiresApproval"] = false
+	if err := validateToolArgsErr("agent_command", command); err == nil {
+		t.Fatal("command tap with approval disabled was accepted")
+	}
+	if err := validateToolArgsErr("agent_command", map[string]any{"role": "feeder", "command": "املأ قائمة المهام تلقائياً"}); err == nil {
+		t.Fatal("disabled feeder role must be rejected")
+	}
+}
+
+func TestAgentMonitorEventsLimitValidation(t *testing.T) {
+	if err := validateToolArgsErr("agent_monitor_events", map[string]any{"limit": float64(20)}); err != nil {
+		t.Fatalf("valid monitor event limit rejected: %v", err)
+	}
+	for _, value := range []any{float64(0), float64(101), 1.5, "20"} {
+		if err := validateToolArgsErr("agent_monitor_events", map[string]any{"limit": value}); err == nil {
+			t.Errorf("invalid monitor event limit accepted: %#v", value)
+		}
 	}
 }

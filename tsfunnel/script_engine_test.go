@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
@@ -121,23 +124,22 @@ func TestScriptRunsStepsAndReturns(t *testing.T) {
 	}
 }
 
-
 func TestTermuxRunScriptToolUsesPolicyAndReturnsCommandOutput(t *testing.T) {
 	app, bridge := newScriptApp(t, func(req bridgeRequest) any {
 		if req.Action == "termux_run_command" {
 			return map[string]any{
-				"outcome": outcomeSent,
+				"outcome":   outcomeSent,
 				"exit_code": 7,
-				"stdout": "output",
-				"stderr": "failure",
+				"stdout":    "output",
+				"stderr":    "failure",
 			}
 		}
 		return nil
 	})
 	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run", map[string]any{
-		"command": "printf output; printf failure >&2; exit 7",
-		"cwd": "/data/data/com.termux/files/home",
-		"stdin": "",
+		"command":    "printf output; printf failure >&2; exit 7",
+		"cwd":        "/data/data/com.termux/files/home",
+		"stdin":      "",
 		"timeout_ms": 15000,
 	})
 	if failed {
@@ -186,9 +188,13 @@ func TestPhoneTermuxRunRoutesThroughScriptPolicy(t *testing.T) {
 	})
 	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run",
 		map[string]any{"command": "printf out; printf err >&2; exit 3"})
-	if failed { t.Fatalf("phone_termux_run failed: %s", msg) }
+	if failed {
+		t.Fatalf("phone_termux_run failed: %s", msg)
+	}
 	out := decode(t, msg)
-	if out["ok"] != true || out["outcome"] != outcomeSent { t.Fatalf("result = %v", out) }
+	if out["ok"] != true || out["outcome"] != outcomeSent {
+		t.Fatalf("result = %v", out)
+	}
 	result := out["result"].(map[string]any)
 	if result["exit_code"] != float64(3) || result["stdout"] != "out" || result["stderr"] != "err" {
 		t.Fatalf("Termux result = %v", result)
@@ -200,11 +206,56 @@ func TestPhoneTermuxRunRoutesThroughScriptPolicy(t *testing.T) {
 
 func TestPhoneTermuxRunCannotBypassScriptPolicy(t *testing.T) {
 	app, bridge := newScriptApp(t, nil)
-	if _, err := app.setScriptPolicy(scriptPolicyOff, true); err != nil { t.Fatal(err) }
+	if _, err := app.setScriptPolicy(scriptPolicyOff, true); err != nil {
+		t.Fatal(err)
+	}
 	msg, failed := callTool(t, app, withCaller(context.Background(), fullCaller), "phone_termux_run",
 		map[string]any{"command": "echo must-not-run"})
-	if !failed { t.Fatalf("expected script policy refusal: %s", msg) }
-	if bridge.count("termux_run_command") != 0 { t.Fatalf("command reached bridge: %v", bridge.list()) }
+	if !failed {
+		t.Fatalf("expected script policy refusal: %s", msg)
+	}
+	if bridge.count("termux_run_command") != 0 {
+		t.Fatalf("command reached bridge: %v", bridge.list())
+	}
+}
+
+func TestScriptTransitionWaitsForExpectedScreenBeforeContinuing(t *testing.T) {
+	app, bridge := newScriptApp(t, func(req bridgeRequest) any {
+		if req.Action == "wait" {
+			return map[string]any{"matched": true, "waited_ms": 42, "match": map[string]any{"text": "Settings"}}
+		}
+		return nil
+	})
+	out := runTestScript(t, app, fullCaller, `
+		return transition({text: "Open settings", res_id: "open_settings"},
+		  "Settings", {package: "com.android.settings", from_text: "Home", timeout_ms: 2500});
+	`, nil)
+	if out["ok"] != true || out["outcome"] != outcomeSent {
+		t.Fatalf("transition = %v", out)
+	}
+	if got := strings.Join(bridge.list(), ","); got != "click,wait" {
+		t.Fatalf("transition must click once then wait, got %s", got)
+	}
+	if bridge.params[0]["res_id"] != "open_settings" || bridge.params[0]["return_tree"] != false || bridge.params[0]["settle"] != "none" {
+		t.Fatalf("click params = %v", bridge.params[0])
+	}
+	if bridge.params[1]["text"] != "Settings" || bridge.params[1]["package"] != "com.android.settings" ||
+		bridge.params[1]["text_gone"] != "Home" || bridge.params[1]["return_tree"] != false {
+		t.Fatalf("wait params = %v", bridge.params[1])
+	}
+}
+
+func TestScriptTransitionValidatesBeforeSendingClick(t *testing.T) {
+	app, bridge := newScriptApp(t, nil)
+	out := runTestScript(t, app, fullCaller, `
+		return transition("Open", "Settings", {unknown_option: true});
+	`, nil)
+	if out["ok"] != false || out["outcome"] != outcomeNotSent || out["error_code"] != "invalid_args" {
+		t.Fatalf("invalid transition options = %v", out)
+	}
+	if bridge.count("click") != 0 {
+		t.Fatalf("invalid transition sent a click: %v", bridge.list())
+	}
 }
 
 func TestScriptReadOnlyStepsGiveNotSentOutcome(t *testing.T) {
@@ -490,7 +541,7 @@ func TestScriptSyntaxErrorSendsNothing(t *testing.T) {
 	}
 }
 
-func TestScriptHoldsTheScreenLease(t *testing.T) {
+func TestScriptDoesNotHoldPersistentScreenOwnership(t *testing.T) {
 	inClick := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
@@ -499,21 +550,36 @@ func TestScriptHoldsTheScreenLease(t *testing.T) {
 			once.Do(func() { close(inClick) })
 			<-release
 		}
-		return nil
+		return map[string]any{"outcome": outcomeSent}
 	})
 	done := make(chan map[string]any)
 	go func() {
 		done <- runTestScript(t, app, fullCaller, `click("a"); sleep(50); click("b"); return 1;`, nil)
 	}()
 	<-inClick
+
+	if snapshot := app.lease.snapshot(fullCaller.ClientID); snapshot != nil {
+		t.Fatalf("script retained a persistent screen lease: %+v", snapshot)
+	}
+
 	other := rpcCaller{ClientID: "client_other", ClientName: "Other", Scope: scopeFull}
 	text, isError := callTool(t, app, withCaller(context.Background(), other), "phone_click", map[string]any{"text": "x"})
-	if out := decode(t, text); !isError || out["error_code"] != "busy" {
-		t.Errorf("another client during a script = %v", out)
+	if isError {
+		t.Fatalf("another client was blocked by an owner lock: %s", text)
 	}
+	if result := decode(t, text); result["outcome"] != outcomeSent {
+		t.Fatalf("other client click result = %v", result)
+	}
+	if snapshot := app.lease.snapshot(other.ClientID); snapshot != nil {
+		t.Fatalf("other request created persistent ownership: %+v", snapshot)
+	}
+
 	close(release)
 	if out := <-done; out["ok"] != true {
 		t.Errorf("script = %v", out)
+	}
+	if snapshot := app.lease.snapshot(""); snapshot != nil {
+		t.Fatalf("screen owner remained after script completion: %+v", snapshot)
 	}
 }
 
@@ -1289,14 +1355,14 @@ func TestScriptCannotOutliveBriefPause(t *testing.T) {
 	}
 }
 
-func TestNotificationActionUnderControlLease(t *testing.T) {
+func TestNotificationActionWithoutScreenOwnership(t *testing.T) {
 	var app *App
 	app, bridge := newScriptApp(t, func(req bridgeRequest) any {
-		if req.CallerID != fullCaller.ClientID || req.LeaseTTLMs == 0 {
-			t.Errorf("lost caller or lease: %v", req)
+		if req.CallerID != fullCaller.ClientID || req.LeaseTTLMs != 0 {
+			t.Errorf("caller metadata or zero-ownership policy lost: %v", req)
 		}
-		if lease := app.lease.snapshot(req.CallerID); lease == nil || !lease.InFlight {
-			t.Errorf("no active screen lease for %s", req.Action)
+		if lease := app.lease.snapshot(req.CallerID); lease != nil {
+			t.Errorf("notification step created persistent ownership for %s: %v", req.Action, lease)
 		}
 		switch req.Action {
 		case "get_notifications":
@@ -1320,5 +1386,81 @@ func TestNotificationActionUnderControlLease(t *testing.T) {
 	`, nil)
 	if out["outcome"] != outcomeUnknown || bridge.count("notification_action") != 1 || len(bridge.list()) != 2 {
 		t.Fatalf("script continued after unknown: %v %v", out, bridge.list())
+	}
+}
+
+func TestPhoneScriptAgentCoreSupervisorCreatesAndApprovesTap(t *testing.T) {
+	t.Setenv("LOCAL_SECRET", "test-session-secret")
+	oldClient := agentCoreMCPClient
+	defer func() { agentCoreMCPClient = oldClient }()
+
+	var paths []string
+	var secrets []string
+	var payloads []map[string]any
+	agentCoreMCPClient = &http.Client{Timeout: time.Second, Transport: agentCoreRoundTripFunc(
+		func(req *http.Request) (*http.Response, error) {
+			paths = append(paths, req.Method+" "+req.URL.Path)
+			secrets = append(secrets, req.Header.Get("X-DroidPod-Local-Secret"))
+			body, _ := io.ReadAll(req.Body)
+			var payload map[string]any
+			if len(body) > 0 {
+				_ = json.Unmarshal(body, &payload)
+			}
+			payloads = append(payloads, payload)
+			response := ""
+			switch req.URL.Path {
+			case "/v1/tasks":
+				response = "{\"ok\":true,\"task\":{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"status\":\"needs_approval\",\"approved\":false}}"
+			case "/v1/tasks/123e4567-e89b-12d3-a456-426614174000/approve":
+				response = "{\"ok\":true,\"task\":{\"id\":\"123e4567-e89b-12d3-a456-426614174000\",\"status\":\"queued\",\"approved\":true}}"
+			default:
+				return nil, fmt.Errorf("unexpected local endpoint %s", req.URL.Path)
+			}
+			return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response)), Request: req}, nil
+		},
+	)}
+
+	app, bridge := newScriptApp(t, nil)
+	app.setScriptPolicy(scriptPolicyFull, false)
+	caller := fullCaller
+
+	created := runTestScript(t, app, caller,
+		"var created = agentCore.createTask({title:'approved tap test',role:'executor',kind:'tap',goal:'press two',targetText:'٢',expectedPackage:'com.miui.calculator',requiresApproval:true}); return {id:created.task.id,status:created.task.status,approved:created.task.approved};",
+		nil)
+	if created["ok"] != true {
+		t.Fatalf("task creation through phone_script failed: %v", created)
+	}
+	result, ok := created["result"].(map[string]any)
+	if !ok || result["status"] != "needs_approval" || result["approved"] != false {
+		t.Fatalf("new tap task was not left awaiting approval: %v", created)
+	}
+
+	approved := runTestScript(t, app, caller,
+		"var result = agentCore.approve('123e4567-e89b-12d3-a456-426614174000'); return {id:result.task.id,status:result.task.status,approved:result.task.approved};",
+		nil)
+	if approved["ok"] != true {
+		t.Fatalf("task approval through phone_script failed: %v", approved)
+	}
+	approvedResult, ok := approved["result"].(map[string]any)
+	if !ok || approvedResult["status"] != "queued" || approvedResult["approved"] != true {
+		t.Fatalf("approved task did not enter the queue: %v", approved)
+	}
+	if len(paths) != 2 || paths[0] != "POST /v1/tasks" ||
+		paths[1] != "POST /v1/tasks/123e4567-e89b-12d3-a456-426614174000/approve" {
+		t.Fatalf("unexpected Agent Core request sequence: %v", paths)
+	}
+	for _, secret := range secrets {
+		if secret != "test-session-secret" {
+			t.Fatalf("local session authentication missing: %q", secret)
+		}
+	}
+	if payloads[0]["kind"] != "tap" || payloads[0]["requiresApproval"] != true || payloads[0]["targetText"] != "٢" {
+		t.Fatalf("tap task payload did not retain explicit approval and exact target: %v", payloads[0])
+	}
+	if bridge.count("click") != 0 {
+		t.Fatalf("ChatGPT script bypassed Agent Core and clicked directly: %v", bridge.list())
+	}
+	if snapshot := app.lease.snapshot(""); snapshot != nil {
+		t.Fatalf("supervisor API created screen ownership: %+v", snapshot)
 	}
 }

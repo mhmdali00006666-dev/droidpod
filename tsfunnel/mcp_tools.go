@@ -8,13 +8,7 @@ const connectionHelp = "If reconnection keeps failing, ask the user to open Sett
 	"Suggest “Check Public Funnel” if available. They can review the report, tap “Copy diagnostics” and paste what they choose."
 
 // mcpInstructions is sent once at initialize; keep it within 150 words.
-const mcpInstructions = "DroidPod drives a real Android phone. " +
-	"Inputs return `outcome`: `sent` (once), `not_sent` (requested input unsent, focus may change, check `error_code`/`hint` on failure) or `unknown` (check screen or `phone_status.last_actions`, never blindly resend). " +
-	"Trees list `[node_id] Class \"text\" #res_id flags [l,t,r,b]`; inputs already return the settled tree (`return_tree:false` skips it; `settle:\"fast\"|\"none\"` speeds up rapid steps). " +
-	"`node_id` is valid only for the latest tree (`stale_node` otherwise). " +
-	"Selectors use `{text,desc,hint,text_regex,res_id,class,editable,clickable,within,index}` (nested under `target` in `phone_type`, optional `target` alias in `phone_click`); unknown/conflicting args fail with `invalid_args`. " +
-	"Prefer `phone_wait` over polling, `phone_read_list` for lists, `phone_reply_notification` with a unique `operation_id`, and `phone_script`/`phone_run_script` for multi-step flows (on `approval_url`, share link and retry with `approval_id`). " +
-	"Finish with `phone_release`. " + connectionHelp
+const mcpInstructions = "DroidPod has no screen owner or lease. Never request Take Control. Reads and inputs are individual requests; scripts do not reserve the display. Agent Core observes, plans and verifies. Its executor may send one exact-text tap only after explicit approval and only in the expected foreground package; it cannot type, scroll or chain actions. Outcomes: `sent` is delivered once; `not_sent` is not delivered; `unknown` requires checking phone_status.last_actions before any retry. Read phone_get_tree first; node IDs become stale after UI changes (stale_node). Use return_tree:false and phone_wait instead of polling. phone_reply_notification needs a unique operation_id. The monitor provides cached JPEGs/events and excludes ChatGPT and DroidPod apps." + connectionHelp
 
 type toolSpec struct {
 	action   string
@@ -26,7 +20,6 @@ type toolSpec struct {
 }
 
 var toolActions = map[string]toolSpec{
-	"phone_request_control":     {"", true, screenNone, true},
 	"phone_status":              {"status", false, screenNone, false},
 	"phone_get_tree":            {"get_tree", false, screenRead, false},
 	"phone_screenshot":          {"screenshot", false, screenRead, false},
@@ -51,10 +44,22 @@ var toolActions = map[string]toolSpec{
 	"phone_read_list":           {"read_list", true, screenControl, false},
 	// Touches no screen itself, but ends with a restart: whoever is using the
 	// phone holds the lease and keeps others from pulling it away.
-	"phone_update":     {"update", true, screenControl, false},
-	"phone_script":     {"", false, screenControl, true},
-	"phone_run_script": {"", false, screenControl, true},
-	"phone_scripts":    {"", false, screenNone, true},
+	"phone_update":          {"update", true, screenControl, false},
+	"phone_script":          {"", false, screenControl, true},
+	"phone_run_script":      {"", false, screenControl, true},
+	"phone_scripts":         {"", false, screenNone, true},
+	"agent_core_status":     {"", false, screenNone, true},
+	"agent_list":            {"", false, screenNone, true},
+	"agent_tasks":           {"", false, screenNone, true},
+	"agent_screen_plan":     {"", false, screenNone, true},
+	"agent_monitor_latest":  {"", false, screenNone, true},
+	"agent_monitor_frame":   {"", false, screenNone, true},
+	"agent_monitor_events":  {"", false, screenNone, true},
+	"agent_monitor_capture": {"", false, screenNone, true},
+	"agent_task_create":     {"", true, screenNone, true},
+	"agent_command":         {"", true, screenNone, true},
+	"agent_task_approve":    {"", true, screenNone, true},
+	"agent_task_cancel":     {"", true, screenNone, true},
 }
 
 // readOnlyTools is the tool list for a token without the control scope.
@@ -190,18 +195,13 @@ func inputTargetProp() map[string]any {
 
 var mcpTools = []map[string]any{
 	{
-		"name":        "phone_request_control",
-		"description": "Ask the owner to take control for a manual step. The URL alone grants no access. " + takeInvitation,
-		"inputSchema": schema(nil, map[string]any{}),
-	},
-	{
 		"name":        "phone_status",
-		"description": "During Take Control, only owner_control is reported. Otherwise phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/last_actions). Check last_actions after `unknown` before retrying. " + connectionHelp,
+		"description": "Phone and service state (screen/lock/IME/foreground/windows/issues/guard/scripts/last_actions); screen_ownership is always disabled. Check last_actions after `unknown` before retrying. " + connectionHelp,
 		"inputSchema": schema(nil, map[string]any{}),
 	},
 	{
 		"name":        "phone_get_tree",
-		"description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id with boolean enabled and checked when checkable, folding row labels). Rarely needed right after an input tool.",
+		"description": "Read-only current screen tree; no owner lock is created. Passwords are hidden; JSON returns nodes[].node_id with enabled and checked flags.",
 		"inputSchema": schema(nil, map[string]any{
 			"format":           withDefault(enumProp("", "compact", "json"), "compact"),
 			"only_interactive": withDefault(prop("boolean", ""), true),
@@ -211,7 +211,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_screenshot",
-		"description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). Each capture also returns a short-lived file_id for phone_files.",
+		"description": "One read-only JPEG observation; does not acquire a screen owner lock. Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). Each capture also returns a short-lived file_id for phone_files.",
 		"inputSchema": schema(nil, map[string]any{
 			"max_width":     bounded(240, 1080, 720, ""),
 			"quality":       bounded(30, 95, 75, ""),
@@ -275,7 +275,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_files",
-		"description": "Transfer files between the agent and the phone (needs phone:control, no screen lease). Actions: \"copy\" saves a client-bound file_id (from phone_screenshot, return_screenshot, or POST /files) to \"gallery\" (Pictures/DroidPod, JPEG/PNG/WebP) or \"downloads\" (Download/DroidPod, images/PDF/TXT/CSV); \"write\" saves an inline Base64 file (<= 700 KiB) with unique operation_id for idempotent retries (never overwrites; upload larger files up to 8 MiB via POST /files then copy); \"list\" lists owner-confirmed Android Share Inbox files (location:\"inbox\") or this client's active handles (location:\"handles\"); \"get\" fetches an inbox file or caller handle (inline Base64 <= 700 KiB, or encoding:\"metadata\" + GET /files/{id} for larger files).",
+		"description": "Transfer files between the agent and the phone (needs phone:control; does not reserve or own the screen). Actions: \"copy\" saves a client-bound file_id (from phone_screenshot, return_screenshot, or POST /files) to \"gallery\" (Pictures/DroidPod, JPEG/PNG/WebP) or \"downloads\" (Download/DroidPod, images/PDF/TXT/CSV); \"write\" saves an inline Base64 file (<= 700 KiB) with unique operation_id for idempotent retries (never overwrites; upload larger files up to 8 MiB via POST /files then copy); \"list\" lists owner-confirmed Android Share Inbox files (location:\"inbox\") or this client's active handles (location:\"handles\"); \"get\" fetches an inbox file or caller handle (inline Base64 <= 700 KiB, or encoding:\"metadata\" + GET /files/{id} for larger files).",
 		"inputSchema": schema([]string{"action"}, map[string]any{
 			"action":       enumProp("Operation: copy, write, list, or get.", "copy", "write", "list", "get"),
 			"source":       fileIDProp,
@@ -293,13 +293,25 @@ var mcpTools = []map[string]any{
 		}),
 	},
 	{
-		"name": "phone_termux_run",
+		"name":        "phone_termux_run",
 		"description": "Run a Bash command inside Termux. Requires phone:control, the existing owner script policy, Android RUN_COMMAND permission and Termux allow-external-apps=true. Returns stdout, stderr and exit_code. A timeout or Termux internal error is unknown; inspect Termux before retrying.",
 		"inputSchema": schema([]string{"command"}, map[string]any{
 			"approval_id": nonblank("One-time owner approval id returned when the script policy requires approval."),
-			"command": func() map[string]any { p := nonblank("Shell command passed to Bash -lc. Treat as powerful: it can read, change or delete Termux-accessible data."); p["maxLength"] = 8192; return p }(),
-			"cwd": func() map[string]any { p := nonblank("Optional Termux working directory."); p["maxLength"] = 2048; return p }(),
-			"stdin": func() map[string]any { p := prop("string", "Optional standard input, up to 16 KiB."); p["maxLength"] = 16384; return p }(),
+			"command": func() map[string]any {
+				p := nonblank("Shell command passed to Bash -lc. Treat as powerful: it can read, change or delete Termux-accessible data.")
+				p["maxLength"] = 8192
+				return p
+			}(),
+			"cwd": func() map[string]any {
+				p := nonblank("Optional Termux working directory.")
+				p["maxLength"] = 2048
+				return p
+			}(),
+			"stdin": func() map[string]any {
+				p := prop("string", "Optional standard input, up to 16 KiB.")
+				p["maxLength"] = 16384
+				return p
+			}(),
 			"timeout_ms": bounded(1000, 40000, 15000, "How long to wait for the Termux result (milliseconds). If it expires, the command may still be running and outcome is unknown."),
 		}),
 	},
@@ -445,7 +457,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_release",
-		"description": "Give up the phone screen when the task is done, so another connected client can use it at once instead of after 30 s without a call. Not needed between steps.",
+		"description": "Compatibility no-op: persistent screen ownership is disabled. No screen owner is created or released.",
 		"inputSchema": schema(nil, map[string]any{}),
 	},
 	{
@@ -459,7 +471,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_notification_action",
-		"description": "Send one authorized notification button without opening the shade. May open an app. Requires phone:control, the screen lease, accessibility and an unlocked, lit screen. sent means dispatched, not app success. On stale keys re-read and verify. On unknown check last_actions and app state before any new action.",
+		"description": "Send one authorized notification button without opening the shade. May open an app. Requires phone:control, accessibility and an unlocked, lit screen. It is an individual request and never reserves the screen. sent means dispatched, not app success. On stale keys re-read and verify. On unknown check last_actions and app state before any new action.",
 		"inputSchema": schema([]string{"action_key"}, map[string]any{
 			"action_key": nonblank("Copy the chosen button's single-use action_key from this client's phone_notifications. Repeat the same key only to check an earlier attempt."),
 		}),
@@ -498,7 +510,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_script",
-		"description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, notificationAction, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, owner stop, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). On approval_url, share link and retry with approval_id. Use plain JS options. Stop if a target value is undefined.",
+		"description": "Run synchronous JS (ES5.1+, no async). Globals include phone screen helpers and agentCore: status(), tasks({limit}), latest(), events({limit}), plan(goal), createTask(spec), command(spec), approve(taskId), cancel(taskId). Agent Core API calls use the private local session. Tap tasks require role=executor, kind=tap, exact targetText, expectedPackage and requiresApproval=true; createTask leaves them awaiting approval, then approve(taskId) queues exactly one tap. The executor never owns the screen, types, scrolls or chains taps. Scripts still follow the phone's script approval policy. On unknown task API outcome, check agentCore.tasks() before retrying. Non-fatal errors throw catchable Error; timeout, pause and access revocation abort immediately.",
 		"inputSchema": schema([]string{"code"}, map[string]any{
 			"code":        scriptCodeProp,
 			"args":        scriptArgsProp,
@@ -526,5 +538,84 @@ var mcpTools = []map[string]any{
 			"code":        scriptCodeProp,
 			"approval_id": nonblank(""),
 		}),
+	},
+	{
+		"name":        "agent_core_status",
+		"description": "Read Agent Core status through the direct local MCP bridge. No Termux shell call is made; reports service mode, role counts, task counts and worker configuration.",
+		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "agent_list",
+		"description": "List the logical Agent Core roles and their responsibilities through the direct MCP bridge.",
+		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "agent_tasks",
+		"description": "Read recent Agent Core task summaries. Task payloads, credentials and private screen contents are not returned.",
+		"inputSchema": schema(nil, map[string]any{"limit": bounded(1, 100, 30, "Maximum number of recent task summaries.")}),
+	},
+	{
+		"name":        "agent_screen_plan",
+		"description": "Ask Agent Core's local Planner to assess a fresh phone_get_tree result and select one safe next action. Planning only: it never clicks or executes. Supply the latest tree.",
+		"inputSchema": schema([]string{"goal"}, map[string]any{
+			"goal": nonblank("Clear task goal, 6–600 characters."),
+			"tree": map[string]any{"type": "object", "description": "Optional fresh screen tree; omitted uses the latest text-first monitor observation.", "additionalProperties": true},
+		}),
+	},
+	{
+		"name":        "agent_monitor_latest",
+		"description": "Read the latest text-first, read-only Android accessibility observation. It never acquires screen ownership. Private apps are excluded.",
+		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "agent_monitor_frame",
+		"description": "Return the newest JPEG frame already captured by the background monitor. This is a cached read: it does not trigger a new screenshot, acquire screen ownership, or interrupt the foreground app.",
+		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "agent_monitor_events",
+		"description": "Read recent monitor events such as foreground app changes, visible content changes and frame updates. Only non-private app observations are recorded.",
+		"inputSchema": schema(nil, map[string]any{"limit": bounded(1, 100, 30, "Maximum number of monitor events.")}),
+	},
+	{
+		"name":        "agent_monitor_capture",
+		"description": "Request one optional JPEG observation from the Android-native monitor. It does not acquire ownership or interrupt the foreground app; images are separate from routine text monitoring.",
+		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "agent_task_create",
+		"description": "Create an Agent Core observation, check, plan, or one-step tap task. A tap is restricted to one exact clickable label in the named foreground package, requires role=executor and requiresApproval=true, and cannot own or reserve the screen.",
+		"inputSchema": schema([]string{"title", "role", "kind", "goal"}, map[string]any{
+			"title":            nonblank("Task title, 1–160 characters."),
+			"role":             enumProp("", "observer", "planner", "executor", "verifier", "recovery"),
+			"kind":             enumProp("", "observe", "check", "plan", "tap"),
+			"goal":             nonblank("Task goal, 6–600 characters."),
+			"targetText":       map[string]any{"type": "string", "minLength": 1, "maxLength": 120, "description": "Exact visible text of one enabled clickable element; required only for tap."},
+			"expectedPackage":  map[string]any{"type": "string", "minLength": 3, "maxLength": 160, "description": "Exact foreground Android package expected at execution time; required only for tap."},
+			"requiresApproval": prop("boolean", "Tap tasks are rejected unless this is true."),
+		}),
+	},
+	{
+		"name":        "agent_command",
+		"description": "Send a command to one Agent Core role. Commands await approval by default. To request an input action, explicitly use kind=tap, role=executor, targetText and expectedPackage; tap requires approval and is exactly one click.",
+		"inputSchema": schema([]string{"role", "command"}, map[string]any{
+			"role":             enumProp("", "observer", "planner", "executor", "verifier", "recovery"),
+			"command":          nonblank("Instruction, 6–600 characters."),
+			"title":            map[string]any{"type": "string", "minLength": 1, "maxLength": 160},
+			"kind":             enumProp("Task operation", "observe", "check", "plan", "tap"),
+			"targetText":       map[string]any{"type": "string", "minLength": 1, "maxLength": 120, "description": "Exact clickable label; required for tap."},
+			"expectedPackage":  map[string]any{"type": "string", "minLength": 3, "maxLength": 160, "description": "Expected foreground package; required for tap."},
+			"requiresApproval": prop("boolean", "Tap tasks must explicitly require approval; other commands default to approval."),
+		}),
+	},
+	{
+		"name":        "agent_task_approve",
+		"description": "Approve one Agent Core task that is waiting for approval. Approval releases an observation/check/plan task or exactly one approved exact-text tap in the expected app.",
+		"inputSchema": schema([]string{"task_id"}, map[string]any{"task_id": nonblank("Task UUID from agent_tasks.")}),
+	},
+	{
+		"name":        "agent_task_cancel",
+		"description": "Cancel one queued or active Agent Core task; a dispatched tap is never replayed after interruption.",
+		"inputSchema": schema([]string{"task_id"}, map[string]any{"task_id": nonblank("Task UUID from agent_tasks.")}),
 	},
 }

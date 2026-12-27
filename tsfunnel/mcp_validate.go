@@ -309,7 +309,202 @@ func validateToolArgs(toolName string, args map[string]any) *phoneError {
 	return pe
 }
 
+func validateAgentCoreArgs(name string, args map[string]any) *phoneError {
+	allowed := map[string]map[string]bool{
+		"agent_core_status": {}, "agent_list": {}, "agent_monitor_latest": {},
+		"agent_monitor_frame": {}, "agent_monitor_capture": {},
+		"agent_monitor_events": {"limit": true},
+		"agent_tasks":          {"limit": true},
+		"agent_screen_plan":    {"goal": true, "tree": true},
+		"agent_task_create":    {"title": true, "role": true, "kind": true, "goal": true, "requiresApproval": true, "targetText": true, "expectedPackage": true},
+		"agent_command":        {"role": true, "command": true, "title": true, "kind": true, "requiresApproval": true, "targetText": true, "expectedPackage": true},
+		"agent_task_approve":   {"task_id": true}, "agent_task_cancel": {"task_id": true},
+	}
+	keys, ok := allowed[name]
+	if !ok {
+		return &phoneError{outcomeNotSent, "invalid_args", "Unknown Agent Core tool."}
+	}
+	for key := range args {
+		if !keys[key] {
+			return &phoneError{outcomeNotSent, "invalid_args", "Unexpected argument: " + key}
+		}
+	}
+	stringValue := func(key string, required bool, min, max int) *phoneError {
+		value, exists := args[key]
+		if !exists {
+			if required {
+				return &phoneError{outcomeNotSent, "invalid_args", key + " is required."}
+			}
+			return nil
+		}
+		text, valid := value.(string)
+		if !valid || len(text) < min || len(text) > max || !visibleText.MatchString(text) {
+			return &phoneError{outcomeNotSent, "invalid_args", key + " must be a string within the allowed length."}
+		}
+		return nil
+	}
+	roleValid := func() bool {
+		role, ok := args["role"].(string)
+		return ok && slices.Contains([]string{"observer", "planner", "executor", "verifier", "recovery"}, role)
+	}
+	kindValid := func(fallback string) bool {
+		kind, ok := args["kind"].(string)
+		if !ok && !fallbackIsEmpty(fallback) {
+			return true
+		}
+		if !ok {
+			return false
+		}
+		return slices.Contains([]string{"observe", "check", "plan", "tap"}, kind)
+	}
+	switch name {
+	case "agent_core_status", "agent_list", "agent_monitor_latest", "agent_monitor_frame", "agent_monitor_capture":
+		if len(args) != 0 {
+			return &phoneError{outcomeNotSent, "invalid_args", "This tool takes no arguments."}
+		}
+	case "agent_monitor_events":
+		if value, exists := args["limit"]; exists {
+			n, ok := asFloat64(value)
+			if !ok || n != math.Trunc(n) || n < 1 || n > 100 {
+				return &phoneError{outcomeNotSent, "invalid_args", "limit must be an integer from 1 to 100."}
+			}
+		}
+	case "agent_tasks":
+		if value, exists := args["limit"]; exists {
+			n, ok := asFloat64(value)
+			if !ok || n != math.Trunc(n) || n < 1 || n > 100 {
+				return &phoneError{outcomeNotSent, "invalid_args", "limit must be an integer from 1 to 100."}
+			}
+		}
+	case "agent_screen_plan":
+		if e := stringValue("goal", true, 6, 600); e != nil {
+			return e
+		}
+		if value, exists := args["tree"]; exists {
+			if tree, ok := value.(map[string]any); !ok || len(tree) == 0 {
+				return &phoneError{outcomeNotSent, "invalid_args", "tree must be a non-empty current screen object when supplied."}
+			}
+		}
+	case "agent_task_create":
+		for _, field := range []string{"title", "goal"} {
+			min, max := 1, 160
+			if field == "goal" {
+				min, max = 6, 600
+			}
+			if e := stringValue(field, true, min, max); e != nil {
+				return e
+			}
+		}
+		if !roleValid() {
+			return &phoneError{outcomeNotSent, "invalid_args", "role must be observer, planner, executor, verifier or recovery."}
+		}
+		if !kindValid("") {
+			return &phoneError{outcomeNotSent, "invalid_args", "kind must be observe, check, plan or tap."}
+		}
+		if kind, _ := args["kind"].(string); kind == "tap" {
+			if role, _ := args["role"].(string); role != "executor" {
+				return &phoneError{outcomeNotSent, "invalid_args", "tap tasks require role=executor."}
+			}
+			if e := stringValue("targetText", true, 1, 120); e != nil {
+				return e
+			}
+			if e := stringValue("expectedPackage", true, 3, 160); e != nil {
+				return e
+			}
+			if !validAndroidPackage(args["expectedPackage"]) {
+				return &phoneError{outcomeNotSent, "invalid_args", "expectedPackage must be a valid Android package name."}
+			}
+			if approval, ok := args["requiresApproval"].(bool); !ok || !approval {
+				return &phoneError{outcomeNotSent, "invalid_args", "tap requires requiresApproval=true."}
+			}
+		} else {
+			_, hasTarget := args["targetText"]
+			_, hasPackage := args["expectedPackage"]
+			if hasTarget || hasPackage {
+				return &phoneError{outcomeNotSent, "invalid_args", "targetText and expectedPackage are only valid for kind=tap."}
+			}
+		}
+	case "agent_command":
+		if e := stringValue("command", true, 6, 600); e != nil {
+			return e
+		}
+		if e := stringValue("title", false, 1, 160); e != nil {
+			return e
+		}
+		if !roleValid() {
+			return &phoneError{outcomeNotSent, "invalid_args", "role must be observer, planner, executor, verifier or recovery."}
+		}
+		if _, exists := args["kind"]; exists && !kindValid("") {
+			return &phoneError{outcomeNotSent, "invalid_args", "kind must be observe, check, plan or tap."}
+		}
+		if kind, _ := args["kind"].(string); kind == "tap" {
+			if role, _ := args["role"].(string); role != "executor" {
+				return &phoneError{outcomeNotSent, "invalid_args", "tap commands require role=executor."}
+			}
+			if e := stringValue("targetText", true, 1, 120); e != nil {
+				return e
+			}
+			if e := stringValue("expectedPackage", true, 3, 160); e != nil {
+				return e
+			}
+			if !validAndroidPackage(args["expectedPackage"]) {
+				return &phoneError{outcomeNotSent, "invalid_args", "expectedPackage must be a valid Android package name."}
+			}
+			if value, exists := args["requiresApproval"]; exists {
+				if approved, ok := value.(bool); !ok || !approved {
+					return &phoneError{outcomeNotSent, "invalid_args", "tap requires requiresApproval=true."}
+				}
+			}
+		} else {
+			_, hasTarget := args["targetText"]
+			_, hasPackage := args["expectedPackage"]
+			if hasTarget || hasPackage {
+				return &phoneError{outcomeNotSent, "invalid_args", "targetText and expectedPackage are only valid for kind=tap."}
+			}
+		}
+	case "agent_task_approve", "agent_task_cancel":
+		if e := stringValue("task_id", true, 36, 36); e != nil {
+			return e
+		}
+		if id, _ := args["task_id"].(string); !validAgentTaskID(id) {
+			return &phoneError{outcomeNotSent, "invalid_args", "task_id must be a task UUID returned by agent_tasks."}
+		}
+	}
+	if value, exists := args["requiresApproval"]; exists {
+		if _, ok := value.(bool); !ok {
+			return &phoneError{outcomeNotSent, "invalid_args", "requiresApproval must be boolean."}
+		}
+	}
+	return nil
+}
+
+func validAndroidPackage(value any) bool {
+	name, ok := value.(string)
+	if !ok || len(name) < 3 || len(name) > 160 || !strings.Contains(name, ".") {
+		return false
+	}
+	for _, segment := range strings.Split(name, ".") {
+		if segment == "" {
+			return false
+		}
+		for i, r := range segment {
+			if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || i > 0 && r >= '0' && r <= '9') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func fallbackIsEmpty(value string) bool { return value == "" }
+
 func validateToolArgsErr(name string, args map[string]any) error {
+	if strings.HasPrefix(name, "agent_") {
+		if pe := validateAgentCoreArgs(name, args); pe != nil {
+			return pe
+		}
+		return nil
+	}
 	action := toolActions[name].action
 	if name == "phone_termux_run" {
 		action = "termux_run_command"

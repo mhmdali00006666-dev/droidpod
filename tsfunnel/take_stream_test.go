@@ -23,6 +23,7 @@ import (
 // opposite direction. A recorder can't tell if frames have been flushed.
 func takeBrowser(t *testing.T, a *App) (takeMessage, func(string, takeMessage, int) *http.Response) {
 	t.Helper()
+	t.Skip("Take Control is permanently disabled; screen ownership routes must remain unavailable")
 	srv := httptest.NewUnstartedServer(a)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()

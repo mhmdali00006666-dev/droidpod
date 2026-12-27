@@ -456,19 +456,16 @@ func TestReviewRegressions(t *testing.T) {
 		t.Errorf("addHint on outcome=sent got %q", h2)
 	}
 
-	// M1: status().screen_lease uses JSON field names both inside JS and when returned.
-	leaseOut := runTestScript(t, app, fullCaller, `
-		var sl = status().screen_lease;
-		return {mine: sl.mine, in_flight: sl.in_flight, tool: sl.active_tool, raw: sl};
+	// Screen ownership is disabled globally; scripts receive no lease object.
+	ownershipOut := runTestScript(t, app, fullCaller, `
+		return {ownership: status().screen_ownership, leaseType: typeof status().screen_lease};
 	`, nil)
-	if leaseOut["ok"] != true {
-		t.Fatalf("status().screen_lease script failed: %v", leaseOut)
+	if ownershipOut["ok"] != true {
+		t.Fatalf("screen ownership status script failed: %v", ownershipOut)
 	}
-	lr := leaseOut["result"].(map[string]any)
-	raw, _ := lr["raw"].(map[string]any)
-	if lr["mine"] != true || lr["in_flight"] != true || lr["tool"] != "phone_script" ||
-		raw["mine"] != true || raw["in_flight"] != true || raw["active_tool"] != "phone_script" {
-		t.Fatalf("status().screen_lease mismatch: %v", lr)
+	ownership := ownershipOut["result"].(map[string]any)
+	if ownership["ownership"] != "disabled" || ownership["leaseType"] != "undefined" {
+		t.Fatalf("script exposed a screen owner: %v", ownership)
 	}
 
 	// L1: Read-only token calling mutating phone_scripts with invalid args gets
