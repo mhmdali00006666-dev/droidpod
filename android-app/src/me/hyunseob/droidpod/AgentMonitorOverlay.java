@@ -15,9 +15,6 @@ import android.util.Base64;
 import android.util.TypedValue;
 import android.util.Log;
 import android.view.Gravity;
-import android.view.Surface;
-import android.graphics.SurfaceTexture;
-import android.view.TextureView;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -40,8 +37,9 @@ final class AgentMonitorOverlay {
     private final int bg = Color.rgb(13, 20, 31);
     private FrameLayout root;
     private ImageView image;
-    private TextureView video;
-    private Surface videoSurface;
+    private final Object videoFrameLock = new Object();
+    private Bitmap pendingVideoFrame;
+    private boolean videoFramePosted;
     private TextView title, footer;
     private WindowManager.LayoutParams params;
     private volatile boolean attached;
@@ -49,9 +47,6 @@ final class AgentMonitorOverlay {
     private boolean suppressed;
     private Bitmap currentBitmap;
     private boolean desiredVisible;
-    private long fpsWindowStartedAt;
-    private int fpsWindowFrames;
-    private volatile int currentVideoFps;
 
     AgentMonitorOverlay(Context context) {
         this.context = context;
@@ -83,12 +78,9 @@ final class AgentMonitorOverlay {
                 return;
             }
             title.setText("مراقبة مباشرة · " + shortPackage(packageName)
-                    + (AgentMonitorVideoService.isRunning() ? " · " + currentVideoFps + "fps" : ""));
+                    + (AgentMonitorVideoService.isRunning() ? " · " + AgentMonitorVideoService.fps() + "fps" : ""));
             footer.setText(summary == null || summary.isEmpty() ? "بانتظار بيانات الشاشة" : summary);
-            boolean liveVideo = AgentMonitorVideoService.isRunning();
-            video.setVisibility(liveVideo ? android.view.View.VISIBLE : android.view.View.GONE);
-            image.setVisibility(liveVideo ? android.view.View.GONE : android.view.View.VISIBLE);
-            if (liveVideo && videoSurface != null) AgentMonitorVideoService.attachSurface(videoSurface);
+            image.setVisibility(android.view.View.VISIBLE);
             if (decoded != null) {
                 Bitmap old = currentBitmap;
                 currentBitmap = decoded;
@@ -127,47 +119,74 @@ final class AgentMonitorOverlay {
 
     void setVideoActive(boolean enabled) {
         main.post(() -> {
-            if (enabled) { fpsWindowStartedAt = 0L; fpsWindowFrames = 0; currentVideoFps = 0; }
             if (root == null) return;
             if (enabled && desiredVisible && !suppressed) ensureAttached();
-            if (video != null) video.setVisibility(enabled ? android.view.View.VISIBLE : android.view.View.GONE);
-            if (image != null) image.setVisibility(enabled ? android.view.View.GONE : android.view.View.VISIBLE);
-            if (enabled && videoSurface != null) AgentMonitorVideoService.attachSurface(videoSurface);
-            if (!enabled && videoSurface != null) AgentMonitorVideoService.detachSurface(videoSurface);
+            if (image != null) image.setVisibility(android.view.View.VISIBLE);
+            if (enabled) imageSafeClear();
+            if (title != null) title.setText(enabled ? "مراقبة فيديو مباشرة · جارٍ استقبال الإطارات" : "مراقبة مباشرة");
         });
     }
 
     void setVideoPaused(boolean paused) {
         main.post(() -> {
-            if (video != null) video.setVisibility(paused ? android.view.View.GONE : android.view.View.VISIBLE);
-            if (image != null) image.setVisibility(paused ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (image != null) image.setVisibility(android.view.View.VISIBLE);
             if (paused && footer != null) footer.setText("بث الفيديو متوقف مؤقتاً لحماية الشاشة");
         });
     }
 
-    int videoFps() { return currentVideoFps; }
+    int videoFps() { return AgentMonitorVideoService.fps(); }
+
+    void updateVideoFrame(Bitmap frame) {
+        if (frame == null) return;
+        synchronized (videoFrameLock) {
+            if (pendingVideoFrame != null && !pendingVideoFrame.isRecycled()) pendingVideoFrame.recycle();
+            pendingVideoFrame = frame;
+            if (videoFramePosted) return;
+            videoFramePosted = true;
+        }
+        main.post(this::applyPendingVideoFrame);
+    }
+
+    private void applyPendingVideoFrame() {
+        Bitmap frame;
+        synchronized (videoFrameLock) {
+            frame = pendingVideoFrame;
+            pendingVideoFrame = null;
+            videoFramePosted = false;
+        }
+        if (frame == null) return;
+        if (!desiredVisible || suppressed || !attached || image == null
+                || !AgentMonitorVideoService.isRunning() || AgentMonitorVideoService.isPaused()) {
+            if (!frame.isRecycled()) frame.recycle();
+            return;
+        }
+        Bitmap old = currentBitmap;
+        currentBitmap = frame;
+        image.setVisibility(android.view.View.VISIBLE);
+        image.setImageBitmap(frame);
+        if (old != null && old != frame && !old.isRecycled()) old.recycle();
+        if (title != null) title.setText("مراقبة فيديو مباشرة · " + AgentMonitorVideoService.fps() + "fps");
+    }
 
     void hideNow() {
         main.post(() -> {
             desiredVisible = false;
             hideViewOnly();
+            imageSafeClear();
         });
     }
 
     void destroy() {
         main.post(() -> {
             hideViewOnly();
-            if (currentBitmap != null && !currentBitmap.isRecycled()) currentBitmap.recycle();
-            currentBitmap = null;
+            imageSafeClear();
             desiredVisible = false;
             root = null;
-            if (videoSurface != null) {
-                AgentMonitorVideoService.detachSurface(videoSurface);
-                try { videoSurface.release(); } catch (Throwable ignored) {}
-                videoSurface = null;
+            synchronized (videoFrameLock) {
+                if (pendingVideoFrame != null && !pendingVideoFrame.isRecycled()) pendingVideoFrame.recycle();
+                pendingVideoFrame = null;
             }
             image = null;
-            video = null;
             title = null;
             footer = null;
         });
@@ -228,45 +247,6 @@ final class AgentMonitorOverlay {
         column.addView(title, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(22)));
 
-        video = new TextureView(context);
-        video.setOpaque(false);
-        video.setVisibility(android.view.View.GONE);
-        video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
-                texture.setDefaultBufferSize(AgentMonitorVideoService.VIDEO_WIDTH, AgentMonitorVideoService.VIDEO_HEIGHT);
-                videoSurface = new Surface(texture);
-                applyVideoTransform();
-                if (AgentMonitorVideoService.isRunning()) AgentMonitorVideoService.attachSurface(videoSurface);
-            }
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
-                applyVideoTransform();
-            }
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
-                if (videoSurface != null) {
-                    AgentMonitorVideoService.detachSurface(videoSurface);
-                    try { videoSurface.release(); } catch (Throwable ignored) {}
-                    videoSurface = null;
-                }
-                return true;
-            }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {
-                long now = SystemClock.elapsedRealtime();
-                if (fpsWindowStartedAt == 0L) fpsWindowStartedAt = now;
-                fpsWindowFrames++;
-                long elapsed = now - fpsWindowStartedAt;
-                if (elapsed >= 1000L) {
-                    currentVideoFps = Math.round(fpsWindowFrames * 1000f / Math.max(1L, elapsed));
-                    fpsWindowFrames = 0;
-                    fpsWindowStartedAt = now;
-                    if (title != null && AgentMonitorVideoService.isRunning()) {
-                        title.setText("مراقبة فيديو مباشرة · " + currentVideoFps + "fps");
-                    }
-                }
-            }
-        });
-        column.addView(video, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(96)));
-
         image = new ImageView(context);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         GradientDrawable empty = new GradientDrawable();
@@ -289,19 +269,6 @@ final class AgentMonitorOverlay {
                 FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
-    private void applyVideoTransform() {
-        if (video == null || video.getWidth() <= 0 || video.getHeight() <= 0) return;
-        float sx = video.getWidth() / (float) AgentMonitorVideoService.VIDEO_WIDTH;
-        float sy = video.getHeight() / (float) AgentMonitorVideoService.VIDEO_HEIGHT;
-        float scale = Math.max(sx, sy);
-        float dx = (video.getWidth() - AgentMonitorVideoService.VIDEO_WIDTH * scale) * 0.5f;
-        float dy = (video.getHeight() - AgentMonitorVideoService.VIDEO_HEIGHT * scale) * 0.5f;
-        Matrix matrix = new Matrix();
-        matrix.setScale(scale, scale);
-        matrix.postTranslate(dx, dy);
-        video.setTransform(matrix);
-    }
-
     private void hideViewOnly() {
         if (attached && root != null && windowManager != null) {
             try { windowManager.removeViewImmediate(root); } catch (Throwable error) {
@@ -315,6 +282,10 @@ final class AgentMonitorOverlay {
         if (image != null) image.setImageDrawable(null);
         if (currentBitmap != null && !currentBitmap.isRecycled()) currentBitmap.recycle();
         currentBitmap = null;
+        synchronized (videoFrameLock) {
+            if (pendingVideoFrame != null && !pendingVideoFrame.isRecycled()) pendingVideoFrame.recycle();
+            pendingVideoFrame = null;
+        }
     }
 
     private Bitmap decode(String base64) {

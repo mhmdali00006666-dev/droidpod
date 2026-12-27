@@ -175,7 +175,10 @@ final class AgentCoreRuntime {
                             :PhoneAccessibilityService.instance.monitorPreviewError())
                     .put("previewVideoActive",AgentMonitorVideoService.isRunning())
                     .put("previewVideoPaused",AgentMonitorVideoService.isPaused())
-                    .put("previewVideoFps",PhoneAccessibilityService.monitorVideoFps())
+                    .put("previewVideoFps",AgentMonitorVideoService.fps())
+                    .put("previewVideoFrameCount",AgentMonitorVideoService.frameCount())
+                    .put("previewVideoMeanLuma",AgentMonitorVideoService.meanLuma())
+                    .put("previewVideoMeanDiff",AgentMonitorVideoService.meanDiff())
                     .put("screenOwnership","disabled"));
         }
         if ("GET".equals(method) && "/v1/monitor/frame".equals(path)) return latestFrame();

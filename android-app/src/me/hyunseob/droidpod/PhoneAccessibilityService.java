@@ -500,6 +500,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return service == null || service.monitorOverlay == null ? 0 : service.monitorOverlay.videoFps();
     }
 
+    static void setMonitorVideoFrame(Bitmap frame) {
+        PhoneAccessibilityService service = instance;
+        if (service == null || service.monitorOverlay == null) {
+            if (frame != null && !frame.isRecycled()) frame.recycle();
+            return;
+        }
+        service.monitorOverlay.updateVideoFrame(frame);
+    }
+
     static void clearScreenshotsNow() {
         PhoneAccessibilityService ax = instance;
         if (ax != null) ax.clearScreenshots();

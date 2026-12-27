@@ -7,8 +7,8 @@ The floating Agent Core preview can use a continuous Android MediaProjection str
 1. Open DroidPod Parallel and go to the Agent Core card on Home.
 2. Tap **تفعيل بث الفيديو المستمر**.
 3. The app requests the entire default display on Android 14+; approve Android's full-screen sharing dialog. Do not choose a single app. Android also shows an ongoing foreground-service notification while the stream is active.
-4. Return to an ordinary app. The preview tile switches from its JPEG fallback to a TextureView backed by a MediaProjection VirtualDisplay.
-5. The tile reports the measured TextureView frame rate. The Agent Core monitor endpoint also reports `previewVideoActive`, `previewVideoPaused` and `previewVideoFps`.
+4. Return to an ordinary app. The preview tile switches from its JPEG fallback to an ImageReader backed by a MediaProjection VirtualDisplay. The app reads real RGBA frames, checks frame brightness and inter-frame change, and renders them in the preview at up to 25 frames per second.
+5. The tile reports the measured frame rate. The Agent Core monitor endpoint also reports `previewVideoActive`, `previewVideoPaused`, `previewVideoFps`, `previewVideoFrameCount`, `previewVideoMeanLuma` and `previewVideoMeanDiff`. These values come from decoded frames, not UI surface callbacks.
 
 Tap **إيقاف بث الفيديو** to stop the projection and remove the foreground notification.
 
