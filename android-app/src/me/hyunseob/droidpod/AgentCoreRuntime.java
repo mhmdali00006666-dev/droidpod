@@ -173,6 +173,9 @@ final class AgentCoreRuntime {
                             && PhoneAccessibilityService.instance.isMonitorPreviewAttached())
                     .put("previewError",PhoneAccessibilityService.instance==null?"accessibility_unavailable"
                             :PhoneAccessibilityService.instance.monitorPreviewError())
+                    .put("previewVideoActive",AgentMonitorVideoService.isRunning())
+                    .put("previewVideoPaused",AgentMonitorVideoService.isPaused())
+                    .put("previewVideoFps",PhoneAccessibilityService.monitorVideoFps())
                     .put("screenOwnership","disabled"));
         }
         if ("GET".equals(method) && "/v1/monitor/frame".equals(path)) return latestFrame();
@@ -245,9 +248,23 @@ final class AgentCoreRuntime {
 
     private void observeSafely() {
         if (!running) return;
+        if (Prefs.isPaused(service)) {
+            AgentMonitorVideoService.pauseOutput();
+            latestFrameBase64=null; latestFrameAt=null;
+            PhoneAccessibilityService axPaused=PhoneAccessibilityService.instance;
+            if (axPaused!=null) axPaused.hideMonitorPreview();
+            lastMonitorError="paused";
+            return;
+        }
         PhoneAccessibilityService ax=PhoneAccessibilityService.instance;
-        if (ax==null) { lastMonitorError="accessibility_unavailable"; return; }
+        if (ax==null) {
+            AgentMonitorVideoService.pauseOutput();
+            latestFrameBase64=null; latestFrameAt=null;
+            lastMonitorError="accessibility_unavailable";
+            return;
+        }
         if (!ax.isScreenOn() || ax.isLocked()) {
+            AgentMonitorVideoService.pauseOutput();
             latestFrameBase64=null; latestFrameAt=null;
             ax.hideMonitorPreview();
             lastMonitorError="screen_off_or_locked";
@@ -256,6 +273,7 @@ final class AgentCoreRuntime {
         try {
             String pkg=ax.screenContext().fgPkg;
             if (isPrivatePackage(pkg)) {
+                AgentMonitorVideoService.pauseOutput();
                 latestFrameBase64=null; latestFrameAt=null;
                 latestFrameWidth=0; latestFrameHeight=0;
                 JSONObject hidden=new JSONObject().put("sequence",++monitorSequence)
@@ -271,6 +289,7 @@ final class AgentCoreRuntime {
                 lastObservedPackage="";
                 lastMonitorError=""; lastFrameError="private_app_excluded"; return;
             }
+            AgentMonitorVideoService.resumeOutput();
             long deadline=SystemClock.uptimeMillis()+2500;
             ax.guardScreen(false,deadline);
             JSONObject wrapped=ax.getTree(new JSONObject().put("format","json").put("max_nodes",220)
@@ -313,14 +332,23 @@ final class AgentCoreRuntime {
             }
             ax.updateMonitorPreview(pkg,summary,latestFrameBase64,latestFrameAt,true);
         } catch(Exception e) {
+            AgentMonitorVideoService.pauseOutput();
             lastMonitorError=classifyError(e);
-            ax.updateMonitorPreview(null,lastMonitorError,latestFrameBase64,latestFrameAt,true);
+            ax.updateMonitorPreview(null,lastMonitorError,null,null,true);
         }
     }
 
     private static boolean isPrivatePackage(String pkg) {
         return "com.openai.chatgpt".equals(pkg) || "me.hyunseob.droidpod".equals(pkg)
-                || "me.hyunseob.droidpod.parallel".equals(pkg);
+                || "me.hyunseob.droidpod.parallel".equals(pkg)
+                || "com.android.systemui".equals(pkg)
+                || "com.android.permissioncontroller".equals(pkg)
+                || "com.google.android.permissioncontroller".equals(pkg)
+                || "com.miui.systemui".equals(pkg)
+                || "com.miui.securitycenter".equals(pkg)
+                || "com.miui.packageinstaller".equals(pkg)
+                || "com.google.android.packageinstaller".equals(pkg)
+                || "com.android.packageinstaller".equals(pkg);
     }
 
     private static String summarize(JSONObject screen) {

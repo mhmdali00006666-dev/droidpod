@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_NOTIFICATIONS = 1001;
     private static final int REQ_LEGACY_SCREENSHOT = 1002;
+    private static final int REQ_AGENT_MONITOR_VIDEO = 1003;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int refreshTick;
@@ -186,6 +187,7 @@ public class MainActivity extends Activity {
     private TextView guardAppsText;
     private Switch overlaySwitch;
     private Button legacyScreenshotButton;
+    private Button agentMonitorVideoButton;
     private long legacyConsentGen;
 
     // Settings views
@@ -796,6 +798,18 @@ public class MainActivity extends Activity {
             agentCoreMonitor.setText(AgentCoreRuntime.monitorSummary());
         });
         agentCoreCard.addView(refreshAgentCore, topMargin(10));
+        agentMonitorVideoButton = button(AgentMonitorVideoService.isRunning()
+                ? "إيقاف بث الفيديو" : "تفعيل بث الفيديو المستمر", false);
+        agentMonitorVideoButton.setOnClickListener(v -> {
+            if (AgentMonitorVideoService.isRunning()) {
+                AgentMonitorVideoService.stop(MainActivity.this);
+                Toast.makeText(MainActivity.this, "تم إيقاف بث الفيديو", Toast.LENGTH_SHORT).show();
+            } else {
+                requestAgentMonitorVideoConsent();
+            }
+            updateUi();
+        });
+        agentCoreCard.addView(agentMonitorVideoButton, topMargin(9));
         container.addView(agentCoreCard, topMargin(14));
 
         return container;
@@ -1135,6 +1149,12 @@ public class MainActivity extends Activity {
         tailnetSwitchHint.setVisibility(!ui.live && !ui.tailnetOnly ? View.VISIBLE : View.GONE);
         setupSkipLink.setVisibility(ui.canSkipSetup ? View.VISIBLE : View.GONE);
 
+        if (agentMonitorVideoButton != null) {
+            setText(agentMonitorVideoButton, AgentMonitorVideoService.isRunning()
+                    ? "إيقاف بث الفيديو" : "تفعيل بث الفيديو المستمر");
+            setEnabled(agentMonitorVideoButton, !ui.paused || AgentMonitorVideoService.isRunning());
+        }
+
         // ---- Home Hero Banner
         styleBanner(surfaceOf(ui.bannerTone), strokeOf(ui.bannerTone));
         showStatusIndicator(ui.spinning, textOf(ui.indicatorTone));
@@ -1402,7 +1422,7 @@ public class MainActivity extends Activity {
 
     private String appVersionName() {
         String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.15.10" : v;
+        return v.isEmpty() ? "0.15.11" : v;
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -2644,6 +2664,32 @@ public class MainActivity extends Activity {
         pendingSetupDialog = dialog;
     }
 
+    private void requestAgentMonitorVideoConsent() {
+        if (Build.VERSION.SDK_INT < 30) {
+            Toast.makeText(this, "بث الفيديو يحتاج Android 11 أو أحدث", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (Prefs.isPaused(this)) {
+            Toast.makeText(this, "أوقف وضع الإيقاف أولاً", Toast.LENGTH_LONG).show();
+            return;
+        }
+        MediaProjectionManager manager =
+                (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if (manager == null) {
+            Toast.makeText(this, "خدمة عرض الشاشة غير متاحة", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, "سيطلب Android إذن مشاركة الشاشة؛ اختر بدء الآن لتشغيل الفيديو المباشر",
+                Toast.LENGTH_LONG).show();
+        PhoneAccessibilityService.hideOverlayNow();
+        PhoneAccessibilityService.hideMonitorPreviewNow();
+        try {
+            startActivityForResult(manager.createScreenCaptureIntent(), REQ_AGENT_MONITOR_VIDEO);
+        } catch (Exception error) {
+            Toast.makeText(this, "تعذر فتح إذن بث الشاشة", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void requestLegacyScreenshotConsent() {
         if (!LegacyScreenCapture.isLegacy() || LegacyScreenCapture.ready()) return;
         MediaProjectionManager mgr =
@@ -2666,6 +2712,20 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_AGENT_MONITOR_VIDEO) {
+            if (resultCode == Activity.RESULT_OK && data != null && !Prefs.isPaused(this)) {
+                try {
+                    AgentMonitorVideoService.start(this, resultCode, data);
+                    Toast.makeText(this, "تم منح إذن بث الشاشة؛ جارٍ تشغيل الفيديو", Toast.LENGTH_LONG).show();
+                } catch (Exception error) {
+                    Toast.makeText(this, "تعذر تشغيل بث الفيديو", Toast.LENGTH_LONG).show();
+                }
+            } else {
+                Toast.makeText(this, "لم يتم تفعيل بث الفيديو", Toast.LENGTH_SHORT).show();
+            }
+            updateUi();
+            return;
+        }
         if (requestCode != REQ_LEGACY_SCREENSHOT) return;
         // Starting the capture service can take a moment; keep it off the UI thread.
         new Thread(() -> {

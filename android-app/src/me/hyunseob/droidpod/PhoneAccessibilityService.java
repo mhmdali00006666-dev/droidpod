@@ -480,6 +480,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (ax != null) ax.hideOverlay();
     }
 
+    static void hideMonitorPreviewNow() {
+        PhoneAccessibilityService service = instance;
+        if (service != null) service.hideMonitorPreview();
+    }
+
+    static void setMonitorVideoActive(boolean active) {
+        PhoneAccessibilityService service = instance;
+        if (service != null && service.monitorOverlay != null) service.monitorOverlay.setVideoActive(active);
+    }
+
+    static void setMonitorVideoPaused(boolean paused) {
+        PhoneAccessibilityService service = instance;
+        if (service != null && service.monitorOverlay != null) service.monitorOverlay.setVideoPaused(paused);
+    }
+
+    static int monitorVideoFps() {
+        PhoneAccessibilityService service = instance;
+        return service == null || service.monitorOverlay == null ? 0 : service.monitorOverlay.videoFps();
+    }
+
     static void clearScreenshotsNow() {
         PhoneAccessibilityService ax = instance;
         if (ax != null) ax.clearScreenshots();

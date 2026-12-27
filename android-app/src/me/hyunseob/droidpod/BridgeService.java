@@ -651,6 +651,7 @@ public class BridgeService extends Service {
         TakeControl.freeze();
         running = false;
         if (agentCoreRuntime != null) { agentCoreRuntime.stop(); agentCoreRuntime = null; }
+        AgentMonitorVideoService.stop(this);
         if (instance == this) instance = null;
         BridgeState.update(bs -> {
             bs.serviceRunning = false;

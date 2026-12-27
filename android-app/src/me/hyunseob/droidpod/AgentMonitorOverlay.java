@@ -4,15 +4,20 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Base64;
 import android.util.TypedValue;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.Surface;
+import android.graphics.SurfaceTexture;
+import android.view.TextureView;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -35,6 +40,8 @@ final class AgentMonitorOverlay {
     private final int bg = Color.rgb(13, 20, 31);
     private FrameLayout root;
     private ImageView image;
+    private TextureView video;
+    private Surface videoSurface;
     private TextView title, footer;
     private WindowManager.LayoutParams params;
     private volatile boolean attached;
@@ -42,6 +49,9 @@ final class AgentMonitorOverlay {
     private boolean suppressed;
     private Bitmap currentBitmap;
     private boolean desiredVisible;
+    private long fpsWindowStartedAt;
+    private int fpsWindowFrames;
+    private volatile int currentVideoFps;
 
     AgentMonitorOverlay(Context context) {
         this.context = context;
@@ -60,7 +70,7 @@ final class AgentMonitorOverlay {
             });
             return;
         }
-        Bitmap decoded = decode(base64);
+        Bitmap decoded = AgentMonitorVideoService.isRunning() ? null : decode(base64);
         main.post(() -> {
             desiredVisible = true;
             if (suppressed) {
@@ -72,8 +82,13 @@ final class AgentMonitorOverlay {
                 if (decoded != null) decoded.recycle();
                 return;
             }
-            title.setText("مراقبة مباشرة · " + shortPackage(packageName));
+            title.setText("مراقبة مباشرة · " + shortPackage(packageName)
+                    + (AgentMonitorVideoService.isRunning() ? " · " + currentVideoFps + "fps" : ""));
             footer.setText(summary == null || summary.isEmpty() ? "بانتظار بيانات الشاشة" : summary);
+            boolean liveVideo = AgentMonitorVideoService.isRunning();
+            video.setVisibility(liveVideo ? android.view.View.VISIBLE : android.view.View.GONE);
+            image.setVisibility(liveVideo ? android.view.View.GONE : android.view.View.VISIBLE);
+            if (liveVideo && videoSurface != null) AgentMonitorVideoService.attachSurface(videoSurface);
             if (decoded != null) {
                 Bitmap old = currentBitmap;
                 currentBitmap = decoded;
@@ -84,6 +99,7 @@ final class AgentMonitorOverlay {
     }
 
     void suppressForScreenshot(boolean value) {
+        if (AgentMonitorVideoService.isRunning()) return;
         final boolean[] wasAttached = new boolean[1];
         Runnable apply = () -> {
             suppressed = value;
@@ -109,6 +125,28 @@ final class AgentMonitorOverlay {
         }
     }
 
+    void setVideoActive(boolean enabled) {
+        main.post(() -> {
+            if (enabled) { fpsWindowStartedAt = 0L; fpsWindowFrames = 0; currentVideoFps = 0; }
+            if (root == null) return;
+            if (enabled && desiredVisible && !suppressed) ensureAttached();
+            if (video != null) video.setVisibility(enabled ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (image != null) image.setVisibility(enabled ? android.view.View.GONE : android.view.View.VISIBLE);
+            if (enabled && videoSurface != null) AgentMonitorVideoService.attachSurface(videoSurface);
+            if (!enabled && videoSurface != null) AgentMonitorVideoService.detachSurface(videoSurface);
+        });
+    }
+
+    void setVideoPaused(boolean paused) {
+        main.post(() -> {
+            if (video != null) video.setVisibility(paused ? android.view.View.GONE : android.view.View.VISIBLE);
+            if (image != null) image.setVisibility(paused ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (paused && footer != null) footer.setText("بث الفيديو متوقف مؤقتاً لحماية الشاشة");
+        });
+    }
+
+    int videoFps() { return currentVideoFps; }
+
     void hideNow() {
         main.post(() -> {
             desiredVisible = false;
@@ -123,7 +161,13 @@ final class AgentMonitorOverlay {
             currentBitmap = null;
             desiredVisible = false;
             root = null;
+            if (videoSurface != null) {
+                AgentMonitorVideoService.detachSurface(videoSurface);
+                try { videoSurface.release(); } catch (Throwable ignored) {}
+                videoSurface = null;
+            }
             image = null;
+            video = null;
             title = null;
             footer = null;
         });
@@ -140,7 +184,8 @@ final class AgentMonitorOverlay {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_SECURE,
                     PixelFormat.TRANSLUCENT);
             params.gravity = Gravity.TOP | Gravity.END;
             params.x = dp(10);
@@ -183,6 +228,45 @@ final class AgentMonitorOverlay {
         column.addView(title, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(22)));
 
+        video = new TextureView(context);
+        video.setOpaque(false);
+        video.setVisibility(android.view.View.GONE);
+        video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
+                texture.setDefaultBufferSize(AgentMonitorVideoService.VIDEO_WIDTH, AgentMonitorVideoService.VIDEO_HEIGHT);
+                videoSurface = new Surface(texture);
+                applyVideoTransform();
+                if (AgentMonitorVideoService.isRunning()) AgentMonitorVideoService.attachSurface(videoSurface);
+            }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
+                applyVideoTransform();
+            }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+                if (videoSurface != null) {
+                    AgentMonitorVideoService.detachSurface(videoSurface);
+                    try { videoSurface.release(); } catch (Throwable ignored) {}
+                    videoSurface = null;
+                }
+                return true;
+            }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+                long now = SystemClock.elapsedRealtime();
+                if (fpsWindowStartedAt == 0L) fpsWindowStartedAt = now;
+                fpsWindowFrames++;
+                long elapsed = now - fpsWindowStartedAt;
+                if (elapsed >= 1000L) {
+                    currentVideoFps = Math.round(fpsWindowFrames * 1000f / Math.max(1L, elapsed));
+                    fpsWindowFrames = 0;
+                    fpsWindowStartedAt = now;
+                    if (title != null && AgentMonitorVideoService.isRunning()) {
+                        title.setText("مراقبة فيديو مباشرة · " + currentVideoFps + "fps");
+                    }
+                }
+            }
+        });
+        column.addView(video, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(96)));
+
         image = new ImageView(context);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         GradientDrawable empty = new GradientDrawable();
@@ -203,6 +287,19 @@ final class AgentMonitorOverlay {
         root.addView(column, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void applyVideoTransform() {
+        if (video == null || video.getWidth() <= 0 || video.getHeight() <= 0) return;
+        float sx = video.getWidth() / (float) AgentMonitorVideoService.VIDEO_WIDTH;
+        float sy = video.getHeight() / (float) AgentMonitorVideoService.VIDEO_HEIGHT;
+        float scale = Math.max(sx, sy);
+        float dx = (video.getWidth() - AgentMonitorVideoService.VIDEO_WIDTH * scale) * 0.5f;
+        float dy = (video.getHeight() - AgentMonitorVideoService.VIDEO_HEIGHT * scale) * 0.5f;
+        Matrix matrix = new Matrix();
+        matrix.setScale(scale, scale);
+        matrix.postTranslate(dx, dy);
+        video.setTransform(matrix);
     }
 
     private void hideViewOnly() {
