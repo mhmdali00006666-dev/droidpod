@@ -28,6 +28,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.media.projection.MediaProjectionManager;
+import android.media.projection.MediaProjectionConfig;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -1422,7 +1423,7 @@ public class MainActivity extends Activity {
 
     private String appVersionName() {
         String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.15.11" : v;
+        return v.isEmpty() ? "0.16.0" : v;
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -2679,12 +2680,20 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "خدمة عرض الشاشة غير متاحة", Toast.LENGTH_LONG).show();
             return;
         }
-        Toast.makeText(this, "سيطلب Android إذن مشاركة الشاشة؛ اختر بدء الآن لتشغيل الفيديو المباشر",
+        Toast.makeText(this, "سيطلب Android إذن مشاركة شاشة الهاتف بالكامل لتشغيل الفيديو المباشر",
                 Toast.LENGTH_LONG).show();
         PhoneAccessibilityService.hideOverlayNow();
         PhoneAccessibilityService.hideMonitorPreviewNow();
         try {
-            startActivityForResult(manager.createScreenCaptureIntent(), REQ_AGENT_MONITOR_VIDEO);
+            // Android 14+ can default to a single-app capture. The monitor must
+            // follow the whole device when the user switches between apps, so
+            // explicitly request the default display rather than user-choice
+            // app capture. Android still shows the normal consent dialog.
+            Intent captureIntent = Build.VERSION.SDK_INT >= 34
+                    ? manager.createScreenCaptureIntent(
+                            MediaProjectionConfig.createConfigForDefaultDisplay())
+                    : manager.createScreenCaptureIntent();
+            startActivityForResult(captureIntent, REQ_AGENT_MONITOR_VIDEO);
         } catch (Exception error) {
             Toast.makeText(this, "تعذر فتح إذن بث الشاشة", Toast.LENGTH_LONG).show();
         }
